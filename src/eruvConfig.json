@@ -10,10 +10,13 @@
   "vaadMembers": [
     "ר׳ מרדכי בורנשטיין",
     "ר׳ אברהם צבי ווייסמאן",
-    "ר׳ מענדל קידביץ",
-    "ר׳ יהושע רודניצקי"
+    "ר׳ מענדיל קרבץ",
+    "ר׳ יהושע רודניצקי",
+    "ר׳ יוסף סאסמאן",
+    "ר׳ מאיר קאמאלענקא",
+    "ר׳ בנימן ראבינאוויץ"
   ],
-  "configNote": "Visual reconstruction of the supplied November 2026 reference photograph, not a surveyed or independently verified boundary. Handwritten names and additions require confirmation by the vaad. Coordinates are approximate; lines intentionally do not snap to streets.",
+  "configNote": "Visual reconstruction of the supplied November 2026 reference photograph, not a surveyed or independently verified boundary. Handwritten names and additions require confirmation by the vaad. Street-following sections are aligned to OpenStreetMap road centerlines for display. Coordinates are approximate.",
   "map": {
     "center": [
       40.1206,
@@ -193,12 +196,44 @@
       "kind": "innerSidewalk",
       "points": [
         [
-          40.12452,
-          -74.25418
+          40.1245193,
+          -74.254208
         ],
         [
-          40.12452,
-          -74.2491377
+          40.1245167,
+          -74.2539287
+        ],
+        [
+          40.1245164,
+          -74.2536456
+        ],
+        [
+          40.1245133,
+          -74.2533445
+        ],
+        [
+          40.1245086,
+          -74.2528815
+        ],
+        [
+          40.124501,
+          -74.252142
+        ],
+        [
+          40.124479,
+          -74.250538
+        ],
+        [
+          40.124471,
+          -74.249904
+        ],
+        [
+          40.124465,
+          -74.249454
+        ],
+        [
+          40.124459,
+          -74.249021
         ]
       ],
       "note": "Northern dashed line ends at Xavier Drive."
@@ -209,16 +244,24 @@
       "kind": "notIncluded",
       "points": [
         [
-          40.12452,
-          -74.25418
+          40.1245193,
+          -74.254208
         ],
         [
-          40.1232514,
-          -74.25418
+          40.123765,
+          -74.2542631
         ],
         [
-          40.1232514,
-          -74.2538463
+          40.1234123,
+          -74.2542726
+        ],
+        [
+          40.1231812,
+          -74.2542789
+        ],
+        [
+          40.123177,
+          -74.2538475
         ]
       ],
       "note": "Red corner ends at the marked Bryant address 4."
@@ -229,12 +272,24 @@
       "kind": "fullStreet",
       "points": [
         [
-          40.1232514,
-          -74.2538463
+          40.123177,
+          -74.2538475
         ],
         [
-          40.1232514,
-          -74.2511645
+          40.123168,
+          -74.252917
+        ],
+        [
+          40.123181,
+          -74.252172
+        ],
+        [
+          40.123193,
+          -74.251223
+        ],
+        [
+          40.123193,
+          -74.251025
         ]
       ],
       "note": "Only the western Bryant segment is drawn on the reference."
@@ -245,12 +300,12 @@
       "kind": "fullStreet",
       "points": [
         [
-          40.12452,
-          -74.2491377
+          40.124459,
+          -74.249021
         ],
         [
           40.1241804,
-          -74.2491377
+          -74.2490232
         ],
         [
           40.1241804,
@@ -261,7 +316,7 @@
           -74.2466535
         ]
       ],
-      "note": "Stepped boundary behind the properties; intentionally not routed along streets."
+      "note": "Starts on Xavier Drive, then steps east and south behind the properties."
     },
     {
       "id": "trinity-drew-brookwood-update",
@@ -329,7 +384,7 @@
     },
     {
       "id": "drew-upper-stroke",
-      "label": "Drew Court upper stroke / upward hook",
+      "label": "Bryant Drive east of Drew Court",
       "kind": "fullStreet",
       "points": [
         [
@@ -337,39 +392,51 @@
           -74.2461198
         ],
         [
-          40.123148,
-          -74.2456993
-        ],
-        [
-          40.1230652,
-          -74.2452913
+          40.123129,
+          -74.24528
         ]
       ],
-      "note": "Joins the eastern Drew Court entrance and continues toward Brookwood with the existing upward hook."
+      "note": "Follows Bryant Drive from the eastern Drew Court entrance to Brookwood Parkway."
     },
     {
       "id": "emory-inner-sidewalk-street",
-      "label": "Emory / New Hampshire connector",
+      "label": "New Hampshire Street",
       "kind": "innerSidewalkStreet",
       "points": [
         [
-          40.1232514,
-          -74.2511645
+          40.123193,
+          -74.251025
         ],
         [
-          40.122702,
-          -74.2511645
+          40.122983,
+          -74.251057
         ],
         [
-          40.1220627,
-          -74.2509915
+          40.122661,
+          -74.251046
         ],
         [
-          40.1218729,
-          -74.2509915
+          40.122538,
+          -74.251024
+        ],
+        [
+          40.122239,
+          -74.250919
+        ],
+        [
+          40.122084,
+          -74.250888
+        ],
+        [
+          40.1219219,
+          -74.2509015
+        ],
+        [
+          40.1218769,
+          -74.2508982
         ]
       ],
-      "note": "Blue dotted connector beside the excluded open area."
+      "note": "Blue dotted section on New Hampshire Street beside the excluded open area."
     },
     {
       "id": "citadel-full-street",
@@ -377,39 +444,71 @@
       "kind": "fullStreet",
       "points": [
         [
-          40.1220656,
-          -74.2539153
+          40.12196,
+          -74.2541178
         ],
         [
-          40.1220027,
-          -74.2533891
+          40.122014,
+          -74.253779
         ],
         [
-          40.1219228,
-          -74.2529565
+          40.122029,
+          -74.253552
         ],
         [
-          40.1216931,
-          -74.2524869
+          40.122026,
+          -74.253361
         ],
         [
-          40.1216631,
-          -74.252079
+          40.121996,
+          -74.253182
         ],
         [
-          40.1219228,
-          -74.252079
+          40.121921,
+          -74.252958
         ],
         [
-          40.1220627,
-          -74.2519307
+          40.121798,
+          -74.252711
+        ],
+        [
+          40.121671,
+          -74.252491
+        ],
+        [
+          40.121619,
+          -74.252353
+        ],
+        [
+          40.121583,
+          -74.252179
+        ],
+        [
+          40.1215707,
+          -74.2519528
+        ],
+        [
+          40.1219039,
+          -74.2519352
+        ],
+        [
+          40.1219259,
+          -74.2519202
+        ],
+        [
+          40.1219569,
+          -74.2518992
+        ],
+        [
+          40.1219709,
+          -74.2518612
         ],
         [
           40.1220627,
           -74.2511645
         ]
       ],
-      "note": "Includes the northward Shaw Court step shown in the source."
+      "note": "Follows Citadel Drive and the west side of Shaw Court, then continues east along the off-street step shown in the reference."
     },
     {
       "id": "drew-park-alaska-full-street",
@@ -441,8 +540,8 @@
       "kind": "innerSidewalkStreet",
       "points": [
         [
-          40.1229717,
-          -74.2453078
+          40.123129,
+          -74.24528
         ],
         [
           40.121901,
@@ -461,11 +560,11 @@
           -74.245768
         ],
         [
-          40.1200577,
-          -74.2456897
+          40.1200697,
+          -74.2458096
         ]
       ],
-      "note": "Follows OpenStreetMap Brookwood Parkway way 60964241, meeting the green boundary near 50; road alignment is not a surveyed eruv boundary."
+      "note": "Follows OpenStreetMap Brookwood Parkway way 60964241 from Bryant Drive to the solid green boundary. Road alignment is approximate."
     },
     {
       "id": "brookwood-east-full-street",
@@ -473,183 +572,171 @@
       "kind": "fullStreet",
       "points": [
         [
-          40.1200577,
-          -74.2456897
+          40.1200697,
+          -74.2458096
         ],
         [
-          40.1198179,
-          -74.2457309
+          40.119875,
+          -74.245843
         ],
         [
-          40.1195119,
-          -74.2457679
+          40.119569,
+          -74.24588
         ],
         [
-          40.1192529,
-          -74.2457729
+          40.11931,
+          -74.245885
         ],
         [
-          40.1189799,
-          -74.2457469
+          40.119037,
+          -74.245859
         ],
         [
-          40.1187869,
-          -74.2456969
+          40.118844,
+          -74.245809
         ],
         [
-          40.1176959,
-          -74.2453829
+          40.117753,
+          -74.245495
         ],
         [
-          40.1171619,
-          -74.2452189
+          40.117219,
+          -74.245331
         ],
         [
-          40.1169249,
-          -74.2451779
+          40.116982,
+          -74.24529
         ],
         [
-          40.1167339,
-          -74.2451659
+          40.116791,
+          -74.245278
         ],
         [
-          40.1166459,
-          -74.2452099
+          40.116678,
+          -74.245245
         ],
         [
-          40.1164859,
-          -74.2452439
+          40.116485,
+          -74.245278
         ],
         [
-          40.1162489,
-          -74.2453609
+          40.116302,
+          -74.245369
         ],
         [
-          40.1161829,
-          -74.2454099
+          40.116192,
+          -74.245442
         ],
         [
-          40.1161589,
-          -74.2453689
+          40.116111,
+          -74.245309
         ],
         [
-          40.1161349,
-          -74.2453299
+          40.115926,
+          -74.245043
         ],
         [
-          40.1160539,
-          -74.2451969
+          40.115725,
+          -74.244823
         ],
         [
-          40.1158689,
-          -74.2449309
+          40.115605,
+          -74.24471
         ],
         [
-          40.1156679,
-          -74.2447109
+          40.115437,
+          -74.244553
         ],
         [
-          40.1155479,
-          -74.2445979
+          40.115372,
+          -74.244524
         ],
         [
-          40.1153799,
-          -74.2444409
+          40.115288,
+          -74.244509
         ],
         [
-          40.1153149,
-          -74.2444119
+          40.115208,
+          -74.244509
         ],
         [
-          40.1152309,
-          -74.2443969
+          40.115099,
+          -74.24456
         ],
         [
-          40.1151509,
-          -74.2443969
+          40.114867,
+          -74.24474
         ],
         [
-          40.1150419,
-          -74.2444479
+          40.114726,
+          -74.24485
         ],
         [
-          40.1148099,
-          -74.2446279
+          40.114421,
+          -74.245087
         ],
         [
-          40.1146689,
-          -74.2447379
+          40.114297,
+          -74.245204
         ],
         [
-          40.1143639,
-          -74.2449749
+          40.114239,
+          -74.245313
         ],
         [
-          40.1142399,
-          -74.2450919
+          40.114223,
+          -74.245379
         ],
         [
-          40.1141819,
-          -74.2452009
+          40.114213,
+          -74.245419
         ],
         [
-          40.1141659,
-          -74.2452669
+          40.1142238,
+          -74.2454971
         ],
         [
-          40.1141559,
-          -74.2453069
+          40.114232,
+          -74.245557
         ],
         [
-          40.1141667,
-          -74.245385
+          40.114294,
+          -74.245765
         ],
         [
-          40.1141749,
-          -74.2454449
+          40.114501,
+          -74.246215
         ],
         [
-          40.1142369,
-          -74.2456529
+          40.114621,
+          -74.246372
         ],
         [
-          40.1144439,
-          -74.2461029
+          40.114727,
+          -74.246493
         ],
         [
-          40.1145639,
-          -74.2462599
+          40.11496,
+          -74.246689
         ],
         [
-          40.1146699,
-          -74.2463809
+          40.1151,
+          -74.246829
         ],
         [
-          40.1149029,
-          -74.2465769
+          40.114847,
+          -74.247122
         ],
         [
-          40.1150429,
-          -74.2467169
+          40.114747,
+          -74.247236
         ],
         [
-          40.1150839,
-          -74.2467579
-        ],
-        [
-          40.1151199,
-          -74.2467939
-        ],
-        [
-          40.1148449,
-          -74.2471209
-        ],
-        [
-          40.1147005,
-          -74.2472839
+          40.1147021,
+          -74.2472766
         ]
       ],
-      "note": "Road-aligned trace using OpenStreetMap Brookwood Parkway ways 60964241 and 11727369, then Arizona Avenue way 11723004 around the southern loop, returning to Brookwood at the red boundary. Not a surveyed eruv boundary."
+      "note": "Follows OpenStreetMap Brookwood Parkway way 60964241 and the eastern carriageway (way 11727373), taking Arizona Avenue way 11723004 around the southern loop before returning to the red boundary on Brookwood. Road alignment is approximate."
     },
     {
       "id": "county-line-not-included",
@@ -657,28 +744,88 @@
       "kind": "notIncluded",
       "points": [
         [
-          40.1220656,
-          -74.2539153
+          40.12196,
+          -74.2541178
         ],
         [
-          40.1220656,
-          -74.2541007
+          40.1208635,
+          -74.2537574
         ],
         [
-          40.1174906,
-          -74.2530749
+          40.1204062,
+          -74.2536311
         ],
         [
-          40.1168513,
-          -74.25263
+          40.1198844,
+          -74.2535212
         ],
         [
-          40.1145338,
-          -74.2476619
+          40.1193993,
+          -74.2534131
         ],
         [
-          40.1147005,
-          -74.2472839
+          40.1189307,
+          -74.2533203
+        ],
+        [
+          40.1180881,
+          -74.2531534
+        ],
+        [
+          40.1180148,
+          -74.2531421
+        ],
+        [
+          40.1179098,
+          -74.2531259
+        ],
+        [
+          40.1177334,
+          -74.2531581
+        ],
+        [
+          40.1176186,
+          -74.2532171
+        ],
+        [
+          40.1175037,
+          -74.2533083
+        ],
+        [
+          40.1173806,
+          -74.2534049
+        ],
+        [
+          40.116753,
+          -74.2522998
+        ],
+        [
+          40.1163316,
+          -74.251509
+        ],
+        [
+          40.1161615,
+          -74.25123
+        ],
+        [
+          40.1159568,
+          -74.2507878
+        ],
+        [
+          40.1157683,
+          -74.2503689
+        ],
+        [
+          40.1144909,
+          -74.2475311
+        ],
+        [
+          40.114592,
+          -74.247376
+        ],
+        [
+          40.1147021,
+          -74.2472766
         ]
       ],
       "note": "Red west and south edge, ending at the Brookwood turn."
@@ -689,12 +836,12 @@
       "kind": "notIncluded",
       "points": [
         [
-          40.120884,
-          -74.2537104
+          40.1208635,
+          -74.2537574
         ],
         [
-          40.1209039,
-          -74.2535621
+          40.1208863,
+          -74.2535586
         ]
       ],
       "note": "Short red entrance stub. The older dashed Idaho loop is obscured on this version and is not reproduced."
@@ -705,12 +852,16 @@
       "kind": "notIncluded",
       "points": [
         [
-          40.1180271,
-          -74.2531051
+          40.1180148,
+          -74.2531421
         ],
         [
-          40.118087,
-          -74.2526726
+          40.1180456,
+          -74.2528138
+        ],
+        [
+          40.1180657,
+          -74.2526676
         ]
       ],
       "note": "Short red spur at Louisiana Parkway."
@@ -721,12 +872,16 @@
       "kind": "innerSidewalkStreet",
       "points": [
         [
-          40.1181512,
-          -74.252555
+          40.1181562,
+          -74.2526007
         ],
         [
-          40.1179614,
-          -74.252555
+          40.1180782,
+          -74.2525765
+        ],
+        [
+          40.1179654,
+          -74.2525361
         ]
       ],
       "note": "Small blue sidewalk mark at the end of the Louisiana entrance spur."
@@ -737,8 +892,8 @@
       "id": "marker-4-bryant",
       "label": "4",
       "position": [
-        40.1232514,
-        -74.2538463
+        40.123177,
+        -74.2538475
       ],
       "type": "reference",
       "description": "Address 4 on the printed Bryant boundary."
