@@ -307,14 +307,6 @@ p {
   line-height: 1.15;
 }
 
-.legend-swatch {
-  display: block;
-  width: 56px;
-  height: 0;
-  border-top: var(--swatch-width, 4px) var(--swatch-style) var(--swatch-color);
-  border-radius: 999px;
-}
-
 .legend-marker-dot {
   display: block;
   width: 7px;
@@ -397,6 +389,11 @@ p {
   filter: brightness(0.8) contrast(1.66);
 }
 
+.leaflet-tile-pane:has(.osm-basemap) {
+  --print-basemap-filter: grayscale(1) contrast(0.7) brightness(1.15);
+  filter: saturate(0.32) contrast(0.55) brightness(1.28);
+}
+
 .leaflet-tooltip {
   border: 0;
   border-radius: 8px;
@@ -410,6 +407,15 @@ p {
   padding: 2px 5px;
   font-size: var(--shul-label-font-size, 0.68rem);
   line-height: 1.2;
+}
+
+.local-street-name span {
+  position: absolute;
+  white-space: nowrap;
+  color: #26323a;
+  font: 600 10px/1.2 Arial, sans-serif;
+  -webkit-text-stroke: 2.5px white;
+  paint-order: stroke fill;
 }
 
 .marker-label {
@@ -426,11 +432,19 @@ p {
   display: none;
 }
 
+@media screen {
+  .marker-label.marker-selected {
+    background: #12639a;
+    color: white;
+    box-shadow: 0 0 0 2px white;
+    z-index: 1;
+  }
+}
+
 
 .map-text-label {
   width: 100%;
   height: auto !important;
-  max-width: 190px;
   overflow: visible !important;
   white-space: normal;
   pointer-events: none;
@@ -446,8 +460,39 @@ p {
 }
 
 .map-label-selected .map-label-box {
+  position: relative;
   outline: 2px solid rgba(28, 124, 193, 0.58);
   outline-offset: 2px;
+}
+
+.label-resize-handle {
+  display: none;
+}
+
+@media screen {
+  .label-resize-handle {
+    position: absolute;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 24px;
+    transform: translateY(-50%);
+    touch-action: none;
+  }
+
+  .label-resize-left { left: -13px; }
+  .label-resize-right { right: -13px; }
+
+  .label-resize-handle::after {
+    content: "";
+    width: 6px;
+    height: 14px;
+    border: 1px solid white;
+    border-radius: 4px;
+    background: #1479bd;
+    box-shadow: 0 0 0 1px #155d8b;
+  }
 }
 
 .boundary-edit-handle {
@@ -490,8 +535,7 @@ p {
 
 .map-label-box {
   display: block;
-  width: max-content;
-  max-width: 100%;
+  width: 100%;
   white-space: pre-line;
 }
 
@@ -581,7 +625,6 @@ p {
 }
 
 .map-text-label-callout .map-label-box {
-  width: 100%;
   padding: 4px 6px;
   border: 1px solid rgba(82, 94, 88, 0.36);
   border-radius: 2px;
@@ -745,8 +788,8 @@ body.print-prep .vaad-card ul {
 body.print-prep .map-stage {
   position: absolute;
   top: 1.25in;
-  left: 0.95in;
-  width: 5.05in;
+  left: 0.36in;
+  width: 5.64in;
   height: 7in;
   min-height: 0;
   overflow: hidden;
@@ -800,11 +843,6 @@ body.print-prep .legend-row {
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;
-}
-
-body.print-prep .legend-swatch {
-  width: 0.22in;
-  border-top-width: var(--swatch-print-width, 3pt);
 }
 
 body.print-prep .legend-marker-dot {
@@ -1350,8 +1388,8 @@ body.print-prep .notice-card li::before {
   .map-stage {
     position: absolute;
     top: 1.25in;
-    left: 0.95in;
-    width: 5.05in;
+    left: 0.36in;
+    width: 5.64in;
     height: 7in;
     min-height: 0;
     overflow: hidden;
@@ -1437,11 +1475,6 @@ body.print-prep .notice-card li::before {
     overflow-wrap: anywhere;
   }
 
-  .legend-swatch {
-    width: 0.22in;
-    border-top-width: var(--swatch-print-width, 3pt);
-  }
-
   .legend-marker-dot {
     width: 4px;
     height: 4px;
@@ -1493,7 +1526,6 @@ body.print-prep .notice-card li::before {
   }
 
   .map-text-label-callout .map-label-box {
-    max-width: 1.6in;
     padding: 0.03in 0.04in;
     border: 0.6pt solid rgba(82, 94, 88, 0.62);
     background: rgba(255, 255, 252, 0.78);

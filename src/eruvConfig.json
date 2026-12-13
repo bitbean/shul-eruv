@@ -13,7 +13,7 @@
     "ר׳ מענדיל קרבץ",
     "ר׳ יהושע רודניצקי",
     "ר׳ יוסף סאסמאן",
-    "ר׳ מאיר קאמאלענקא",
+    "ר׳ מאיר קאוואלענקא",
     "ר׳ בנימן ראבינאוויץ"
   ],
   "configNote": "Visual reconstruction of the supplied November 2026 reference photograph, not a surveyed or independently verified boundary. Handwritten names and additions require confirmation by the vaad. Street-following sections are aligned to OpenStreetMap road centerlines for display. Coordinates are approximate.",
@@ -66,7 +66,7 @@
   "notes": [
     "The עירוב may not be used until one is absolutely familiar with the map and its boundaries. Please tell your guests.",
     "Please notify R' Yehoshua Rudnicki (914-420-3188) if one sees a fence down or that construction was done. The עירוב is relying on front or back fences in border areas.",
-    "Those properties at the end of the עירוב should check that their backyards are enclosed with a fence 40\" tall (eg. Arizona, Brookwood Pkwy, Citadel, Alaska, and Bryant Avenues).",
+    "Those properties at the end of the עירוב should check that their backyards are enclosed with a fence 40\" tall (eg. Arizona, Brookwood Pkwy, Citadel, Alaska, and Bryant Avenues, Oregon, South New Prospect).",
     "If there is a snow storm or heavy winds on a Friday or שבת, the עירוב must be assumed פסול until the hotline is updated verifying its validity.",
     "The עירוב is to enhance כבוד שבת. Please refrain from doing things not in the spirit of שבת in order to preserve קדושת שבת.",
     "This עירוב map is to ensure that there is no חילול שבת due to unclear boundaries. For exact boundaries, please contact R' Yehoshua Rudnicki."
@@ -86,7 +86,7 @@
     },
     {
       "id": "outer-sidewalk-warning",
-      "label": "The outer sidewalk at the corner of Louisiana and Oregon is out of the עירוב.",
+      "label": "The outer sidewalk and street at the corner of Louisiana and Oregon areas are out of the עירוב.",
       "position": [
         40.1181269,
         -74.2519802
@@ -216,8 +216,8 @@
           -74.2528815
         ],
         [
-          40.124501,
-          -74.252142
+          40.1248168,
+          -74.2521376
         ],
         [
           40.124479,

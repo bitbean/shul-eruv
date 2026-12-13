@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   useCallback,
   useEffect,
   useMemo,
@@ -42,9 +41,11 @@ import {
   type EruvConfig,
 } from "./mapData";
 import roadData from "./roads.json";
+import { addBasemap } from "./basemap";
 import { followRoad, moveJoinedPoint, moveLine, nearestRoadPoint, replaceLine, type Road } from "./editorGeometry";
 import { parseConfig } from "./configImport";
 import { lockMapInteractions } from "./mapDragLock";
+import { addLabelResizeHandles } from "./labelResize";
 import { local, type PublishedMap, type Access } from "./publishing";
 import { Management } from "./Management";
 import { useDraft } from "./useDraft";
@@ -52,12 +53,6 @@ import HiddenShuls from "./HiddenShuls";
 
 const roads = roadData.roads as Road[];
 type EditSnapshot = { config: EruvConfig; segments: BoundarySegment[]; labels: MapLabel[]; shapes: MapShape[]; zoom: number };
-
-const lightBasemap = {
-  url: "https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png",
-  attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-};
 
 const cartoBasemapKey = import.meta.env.VITE_CARTO_BASEMAP_KEY?.trim();
 const PRINT_PREP_CLASS = "print-prep";
@@ -97,6 +92,10 @@ function getMapLabelTypography(label: MapLabel) {
     fontSizePt: label.fontSizePt ?? defaults.fontSizePt,
     fontWeight: label.fontWeight ?? defaults.fontWeight,
   };
+}
+
+function getLabelWidth(label: MapLabel) {
+  return label.widthPx ?? (label.variant === "callout" ? 176 : label.variant === "handwritten" ? 84 : 92);
 }
 
 function getMapLabelBoxStyle(label: MapLabel) {
@@ -175,9 +174,12 @@ function App({ initial, access, account }: {
   const mapNodeRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlayRef = useRef<L.FeatureGroup | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const tileLayersRef = useRef<L.TileLayer[]>([]);
   const [showBoundary, setShowBoundary] = useState(true);
   const [showMarkers, setShowMarkers] = useState(true);
+  const [selectedMarkerId, setSelectedMarkerId] = useState("");
+  const markerControlsRef = useRef<HTMLElement>(null);
+  const selectedMarker = boundaryMarkers.find(marker => marker.id === selectedMarkerId);
   const [isPrintPreview, setIsPrintPreview] = useState(false);
   const [isPrintEditing, setIsPrintEditing] = useState(false);
   const isEditing = isPrintPreview ? isPrintEditing : isEditMode;
@@ -227,6 +229,7 @@ function App({ initial, access, account }: {
   const selectedMapLabelTypography = selectedMapLabel
     ? getMapLabelTypography(selectedMapLabel)
     : null;
+  const labelWidth = selectedMapLabel ? getLabelWidth(selectedMapLabel) : 0;
   const selectedBoundarySegment = useMemo(
     () =>
       editableBoundarySegments.find(
@@ -242,6 +245,16 @@ function App({ initial, access, account }: {
     setClickedBoundaryPoint(null);
     setSelectedBoundarySegmentId(id);
   }, []);
+
+  const selectMarker = useCallback((id: string) => {
+    setClickedBoundaryPoint(null);
+    setSelectedMarkerId(id);
+    markerControlsRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+
+  useEffect(() => {
+    if (!isEditing || !showMarkers) setSelectedMarkerId("");
+  }, [isEditing, showMarkers]);
 
   useEffect(() => {
     if (!isEditing || !showBoundary) setClickedBoundaryPoint(null);
@@ -303,19 +316,17 @@ function App({ initial, access, account }: {
   }, [selectedBoundaryPointCount, selectedBoundaryPointIndex]);
 
   const waitForPrintTiles = useCallback(() => {
-    const tileLayer = tileLayerRef.current;
-
-    if (!tileLayer?.isLoading()) return Promise.resolve();
-
-    return new Promise<void>((resolve) => {
-      const finish = () => {
-        window.clearTimeout(timeout);
-        tileLayer.off("load", finish);
-        resolve();
-      };
-      const timeout = window.setTimeout(finish, 3000);
-      tileLayer.once("load", finish);
-    });
+    return Promise.all(tileLayersRef.current.filter(layer => layer.isLoading()).map(layer =>
+      new Promise<void>(resolve => {
+        const finish = () => {
+          window.clearTimeout(timeout);
+          layer.off("load remove", finish);
+          resolve();
+        };
+        const timeout = window.setTimeout(finish, 3000);
+        layer.on("load remove", finish);
+      })
+    ));
   }, []);
 
   useEffect(() => {
@@ -334,10 +345,12 @@ function App({ initial, access, account }: {
     });
     map.createPane("editor-guides");
     map.getPane("editor-guides")!.style.zIndex = "350";
-    // Keep line hit targets above labels, with vertex handles above both.
+    // Keep the selected label and vertex handles above the wider line hit targets.
     map.createPane("editor-lines").style.zIndex = "610";
+    map.createPane("selected-label").style.zIndex = "615";
     map.createPane("editor-handles").style.zIndex = "620";
 
+    tileLayersRef.current = addBasemap(map, roads, cartoBasemapKey);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     const fitInitialView = () => {
       if (document.body.classList.contains(PRINT_PREP_CLASS)) return;
@@ -358,7 +371,7 @@ function App({ initial, access, account }: {
       window.clearTimeout(timeoutId);
       map.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
+      tileLayersRef.current = [];
       overlayRef.current = null;
     };
   }, []);
@@ -377,18 +390,6 @@ function App({ initial, access, account }: {
       map.doubleClickZoom, map.boxZoom, map.keyboard,
     ]);
   }, [isEditing, isPrintPreview, isMapLocked]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-
-    if (!map || !cartoBasemapKey) return;
-
-    tileLayerRef.current = L.tileLayer(`${lightBasemap.url}?key=${encodeURIComponent(cartoBasemapKey)}`, {
-      attribution: lightBasemap.attribution,
-      maxZoom: 19,
-      crossOrigin: true,
-    }).addTo(map);
-  }, []);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -596,30 +597,30 @@ function App({ initial, access, account }: {
           weight: 0,
         });
 
-        markerLayer
-          .bindTooltip(escapeHtml(marker.label), {
-            className: "marker-label",
-            direction: "top",
-            offset: [0, -2],
-            permanent: true,
-          })
-          .bindPopup(`<strong>${escapeHtml(marker.label)}</strong><br />${escapeHtml(marker.description)}`)
-          .addTo(group);
+        markerLayer.bindTooltip(escapeHtml(marker.label), {
+          className: isEditing && marker.id === selectedMarkerId ? "marker-label marker-selected" : "marker-label",
+          direction: "top",
+          offset: [0, -2],
+          permanent: true,
+          interactive: isEditing,
+        });
+        if (isEditing) {
+          markerLayer.on("click", () => selectMarker(marker.id));
+        } else {
+          markerLayer.bindPopup(`<strong>${escapeHtml(marker.label)}</strong><br />${escapeHtml(marker.description)}`);
+        }
+        markerLayer.addTo(group);
       });
 
       editableMapLabels.forEach((label) => {
         const isSelectedLabel = isEditing && label.id === selectedMapLabelId;
-        const iconWidth = label.widthPx ?? (
-          label.variant === "callout"
-            ? 176
-            : label.variant === "handwritten"
-              ? 84
-              : 92);
+        const iconWidth = getLabelWidth(label);
         const iconHeight = label.variant === "callout" ? 64 : 24;
 
         const labelMarker = L.marker(label.position, {
           title: label.label,
           draggable: isEditing,
+          pane: isSelectedLabel ? "selected-label" : "markerPane",
           icon: L.divIcon({
             className: `map-text-label map-text-label-${label.variant}${
               isEditing ? " map-label-editing" : ""
@@ -632,6 +633,24 @@ function App({ initial, access, account }: {
           }),
           interactive: isEditing,
         });
+
+        if (isSelectedLabel) {
+          labelMarker.on("add", () => {
+            addLabelResizeHandles(labelMarker.getElement()!, label, iconWidth, () => {
+              clearClickedPoint();
+              lockMap();
+            }, (widthPx, offset) => {
+              releaseMap();
+              if (widthPx === iconWidth) return;
+              const anchor = map.unproject(map.project(label.position).add(offset));
+              const position: LatLngTuple = [roundCoordinate(anchor.lat), roundCoordinate(anchor.lng)];
+              setEditableMapLabels(current => current.map(item =>
+                item.id === label.id ? { ...item, widthPx, position } : item
+              ));
+              markJsonDirty();
+            });
+          });
+        }
 
         if (isEditing) {
           labelMarker.on("dragstart", () => {
@@ -693,6 +712,8 @@ function App({ initial, access, account }: {
     selectedShapeId,
     boundaryStyles,
     boundaryMarkers,
+    selectedMarkerId,
+    selectMarker,
     markJsonDirty,
     selectedBoundarySegmentId,
     selectedBoundaryPointIndex,
@@ -1073,6 +1094,7 @@ function App({ initial, access, account }: {
     setClickedBoundaryPoint(null);
     restoringHistory.current = true;
     historyIndex.current = next;
+    setSelectedMarkerId("");
     setLoadedConfig(snapshot.config);
     setEditableBoundarySegments(snapshot.segments);
     setEditableMapLabels(snapshot.labels);
@@ -1084,6 +1106,17 @@ function App({ initial, access, account }: {
     return true;
   }, [markJsonDirty]);
 
+  function deleteSelectedMarker() {
+    if (!selectedMarker || !showMarkers) return;
+    setLoadedConfig(current => ({
+      ...current,
+      boundaryMarkers: current.boundaryMarkers.filter(marker => marker.id !== selectedMarker.id),
+    }));
+    setSelectedMarkerId("");
+    markJsonDirty();
+    setEditorStatus(`Deleted marker ${selectedMarker.label}.`);
+  }
+
   const deleteSelectedBoundary = useCallback(() => {
     if (!showBoundary || !selectedBoundarySegment || editableBoundarySegments.length <= 1) return false;
 
@@ -1093,6 +1126,24 @@ function App({ initial, access, account }: {
     setEditorStatus(`Deleted line: ${selectedBoundarySegment.label}.`);
     return true;
   }, [editableBoundarySegments.length, markJsonDirty, selectedBoundarySegment, showBoundary]);
+
+  const isTwoPointLine = selectedBoundaryPointCount === 2;
+  const isLastLine = editableBoundarySegments.length === 1;
+
+  function requestPointRemoval() {
+    if (!showBoundary || !selectedBoundarySegment) return;
+    if (!isTwoPointLine) {
+      removeBoundaryPoint();
+      return;
+    }
+    if (isLastLine) {
+      window.alert("The map needs at least one boundary line with two points. Add another line or move this endpoint.");
+      return;
+    }
+    if (window.confirm(`This line has only two points. Delete the entire line “${selectedBoundarySegment.label}”?`)) {
+      deleteSelectedBoundary();
+    }
+  }
 
   useEffect(() => {
     if (!isEditing) return;
@@ -1110,17 +1161,34 @@ function App({ initial, access, account }: {
           (event.key === "Delete" || event.key === "Backspace") && showBoundary &&
           clickedBoundaryPoint?.segment === selectedBoundarySegment &&
           clickedBoundaryPoint.index === selectedBoundaryPointIndex) {
-        if (removeBoundaryPoint()) event.preventDefault();
+        event.preventDefault();
+        requestPointRemoval();
       }
     };
 
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [clickedBoundaryPoint, isEditing, removeBoundaryPoint, selectedBoundaryPointIndex, selectedBoundarySegment, showBoundary, stepHistory]);
+  }, [clickedBoundaryPoint, isEditing, requestPointRemoval, selectedBoundaryPointIndex, selectedBoundarySegment, showBoundary, stepHistory]);
 
   function patchLabel(patch: Partial<MapLabel>) {
     if (!selectedMapLabel) return;
     setEditableMapLabels(current => current.map(label => label.id === selectedMapLabel.id ? { ...label, ...patch } : label));
+    markJsonDirty();
+  }
+
+  function resizeAreaWidth(factor: number) {
+    if (!selectedShape) return;
+    const center = L.latLngBounds(selectedShape.points).getCenter().lng;
+    const points = selectedShape.points.map(([lat, lng]): LatLngTuple =>
+      [lat, roundCoordinate(center + (lng - center) * factor)]
+    );
+    if (points.some(([, lng]) => Math.abs(lng) > 180)) {
+      setEditorStatus("This width would move the area outside the map.");
+      return;
+    }
+    setEditableMapShapes(current => current.map(shape =>
+      shape.id === selectedShape.id ? { ...shape, points } : shape
+    ));
     markJsonDirty();
   }
 
@@ -1211,6 +1279,7 @@ function App({ initial, access, account }: {
   function loadDraft(next: EruvConfig, message: string, base = draft.version) {
     draft.setBase(base);
     setClickedBoundaryPoint(null);
+    setSelectedMarkerId("");
     setSelectedBoundaryPointIndex(0);
     setLoadedConfig(next);
     setEditableBoundarySegments(structuredClone(next.boundarySegments));
@@ -1328,21 +1397,28 @@ function App({ initial, access, account }: {
           {(Object.entries(boundaryStyles) as [BoundaryKind, typeof boundaryStyles[BoundaryKind]][]).map(
             ([kind, style]) => (
               <div className="legend-row" key={kind}>
-                <span
-                  className="legend-swatch"
-                  style={{
-                    "--swatch-color": style.color,
-                    "--swatch-width": `${style.weight}px`,
-                    "--swatch-print-width": `${Math.max(2.2, style.weight * 0.55)}pt`,
-                    "--swatch-style":
-                      kind === "fullStreet" ? "double" : kind === "innerSidewalkStreet"
-                        ? "dotted"
-                        : style.dashArray
-                          ? "dashed"
-                          : "solid",
-                  } as CSSProperties}
+                <svg
+                  width="100%"
+                  height={style.weight}
+                  overflow="visible"
+                  strokeLinecap="round"
                   aria-hidden="true"
-                />
+                >
+                  <line
+                    x2="100%" y1="50%" y2="50%"
+                    stroke={style.color}
+                    strokeWidth={style.weight}
+                    strokeDasharray={style.dashArray}
+                    strokeOpacity={0.96}
+                  />
+                  {style.innerColor && style.innerWeight && (
+                    <line
+                      x2="100%" y1="50%" y2="50%"
+                      stroke={style.innerColor}
+                      strokeWidth={style.innerWeight}
+                    />
+                  )}
+                </svg>
                 <span>{style.label}</span>
               </div>
             ),
@@ -1465,6 +1541,24 @@ function App({ initial, access, account }: {
             <input ref={importInputRef} type="file" accept=".json,application/json" aria-label="Import JSON file" hidden onChange={event => void importJson(event.currentTarget.files?.[0])}/>
           </div>
           {editorStatus && <p className="editor-status" role="status">{editorStatus}</p>}
+          <section ref={markerControlsRef} className="label-edit-card" aria-label="Marker editor">
+            <label className="label-edit-select">
+              <span>Address marker</span>
+              <select value={selectedMarkerId} disabled={!showMarkers || !boundaryMarkers.length}
+                onChange={event => selectMarker(event.currentTarget.value)}>
+                <option value="">{boundaryMarkers.length ? "Click a number or select a marker" : "No markers left"}</option>
+                {boundaryMarkers.map(marker => (
+                  <option key={marker.id} value={marker.id}>
+                    {marker.label}{marker.description && ` — ${marker.description}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="label-edit-reset" disabled={!showMarkers || !selectedMarker}
+              onClick={deleteSelectedMarker}>
+              <Trash2 size={15} aria-hidden="true"/> Delete marker
+            </button>
+          </section>
           <label className="label-edit-select">
             <span>Map name</span>
             <input aria-label="Map name" type="text" value={config.areaLabel} maxLength={120} onChange={event => {
@@ -1536,12 +1630,26 @@ function App({ initial, access, account }: {
                     }
                   />
                 </label>
-                <label><span>Width (px)</span><input type="number" min={20} max={500} value={selectedMapLabel.widthPx ?? 176} onChange={event => patchLabel({widthPx: clampNumber(Number(event.currentTarget.value),20,500)})}/></label>
+                <label><span>Width (px)</span>
+                  <input type="number" min={20} max={500} key={`${selectedMapLabel.id}-${labelWidth}`}
+                    defaultValue={labelWidth}
+                    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                    onBlur={event => {
+                      const input = event.currentTarget;
+                      const widthPx = input.value ? clampNumber(input.valueAsNumber, 20, 500) : labelWidth;
+                      input.value = String(widthPx);
+                      if (widthPx !== labelWidth) patchLabel({ widthPx });
+                    }}/>
+                </label>
                 <label><span>Rotation</span><input type="number" min={-180} max={180} value={selectedMapLabel.rotationDeg ?? 0} onChange={event => patchLabel({rotationDeg: clampNumber(Number(event.currentTarget.value),-180,180)})}/></label>
                 <label><span>Text color</span><input type="color" value={selectedMapLabel.color ?? "#1f2937"} onChange={event => patchLabel({color: event.currentTarget.value})}/></label>
                 <label><span>Style</span><select value={selectedMapLabel.variant} onChange={event => patchLabel({variant: event.currentTarget.value as MapLabel["variant"]})}>
                   <option value="callout">Box</option><option value="plain">Plain</option><option value="handwritten">Handwritten</option>
                 </select></label>
+              </div>
+              <div className="editor-files">
+                <button type="button" disabled={labelWidth <= 20} onClick={() => patchLabel({widthPx: Math.max(20, labelWidth - 10)})}>Narrower text box</button>
+                <button type="button" disabled={labelWidth >= 500} onClick={() => patchLabel({widthPx: Math.min(500, labelWidth + 10)})}>Wider text box</button>
               </div>
               <button type="button" className="label-edit-reset" onClick={() => {setEditableMapLabels(current => current.filter(l => l.id !== selectedMapLabel.id)); markJsonDirty();}}><Trash2 size={15}/> Delete text box</button>
               <button
@@ -1560,6 +1668,10 @@ function App({ initial, access, account }: {
             </label>
             {selectedShape && <>
               <label className="label-edit-select"><span>Area name</span><input value={selectedShape.label} onChange={event => {const label=event.currentTarget.value; setEditableMapShapes(current => current.map(s => s.id === selectedShape.id ? {...s,label} : s)); markJsonDirty();}}/></label>
+              <div className="editor-files">
+                <button type="button" onClick={() => resizeAreaWidth(1 / 1.2)}>Narrower area box</button>
+                <button type="button" onClick={() => resizeAreaWidth(1.2)}>Wider area box</button>
+              </div>
               <button type="button" className="label-edit-reset" onClick={() => {setEditableMapShapes(current => current.filter(s => s.id !== selectedShape.id)); setSelectedShapeId(""); markJsonDirty();}}><Trash2 size={15}/> Delete area box</button>
             </>}
           </section>
@@ -1621,14 +1733,21 @@ function App({ initial, access, account }: {
                   <button
                     type="button"
                     aria-keyshortcuts="Delete Backspace"
-                    title="Remove point (Delete after selecting a handle)"
-                    disabled={selectedBoundaryPointCount <= 2}
-                    onClick={removeBoundaryPoint}
+                    title={isTwoPointLine ? "Removing either endpoint requires deleting this line" : "Remove point (Delete after selecting a handle)"}
+                    disabled={!showBoundary || (isTwoPointLine && isLastLine)}
+                    onClick={requestPointRemoval}
                   >
                     <Trash2 size={15} aria-hidden="true" />
                     Remove point
                   </button>
                 </div>
+                {isTwoPointLine && (
+                  <small className="boundary-edit-hint">
+                    {isLastLine
+                      ? "The last boundary line needs two points. Move an endpoint or add another line first."
+                      : "Only two points remain. Removing either one will ask you to delete this line."}
+                  </small>
+                )}
               </div>
               <div className="editor-files">
                 <button type="button" disabled={selectedBoundaryPointIndex < 1 || selectedBoundaryPointIndex >= selectedBoundaryPointCount - 1} onClick={splitLine}><Route size={15}/> Split at point</button>

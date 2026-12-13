@@ -33,13 +33,28 @@ async function requestAccess(password?: string, signal?: AbortSignal): Promise<A
   return { status: "locked", error: "Shul access is unavailable. Try again later." };
 }
 
+// Strip the password before waiting for the public map or Google sign-in.
+// Share the one-time exchange across React remounts until the cookie is set.
+function redeemLink() {
+  if (new URLSearchParams(location.search).get("show-hidden-items") !== "true") return;
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const password = hash.get("password");
+  if (password === null) return;
+  hash.delete("password");
+  history.replaceState(history.state, "", location.pathname + location.search + (hash.size ? "#" + hash : ""));
+  return requestAccess(password);
+}
+
+let linkAccess = redeemLink();
+
 export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
   const [access, setAccess] = useState<Access>({ status: "loading" });
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    void requestAccess(undefined, controller.signal).then((nextAccess) => {
+    void (linkAccess ?? requestAccess(undefined, controller.signal)).then((nextAccess) => {
+      linkAccess = undefined;
       if (!controller.signal.aborted) setAccess(nextAccess);
     });
     return () => controller.abort();
@@ -55,7 +70,9 @@ export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
       iconAnchor: [6, 6],
     });
     const layer = L.layerGroup().addTo(map);
+    const northernmost = Math.max(...access.items.map(shul => shul.position[0]));
     for (const shul of access.items) {
+      const belowPin = shul.position[0] === northernmost;
       const name = document.createElement("span");
       name.dir = "rtl";
       name.lang = "he";
@@ -63,8 +80,8 @@ export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
       L.marker(shul.position, { icon, interactive: false, keyboard: false })
         .bindTooltip(name, {
           className: "shul-label",
-          direction: "top",
-          offset: [0, -6],
+          direction: belowPin ? "bottom" : "top",
+          offset: [0, belowPin ? 6 : -6],
           permanent: true,
         })
         .addTo(layer);

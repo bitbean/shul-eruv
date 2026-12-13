@@ -18,7 +18,9 @@ Confirm current eruv status and exact boundaries with the eruv committee before 
 
 ## Run Locally
 
-Set `VITE_CARTO_BASEMAP_KEY` in `.env.local` for local use, or in Vercel's Environment Variables before deploying. Use a [CARTO Basemaps key](https://carto.com/basemaps/apikey/) restricted to the appropriate host. The key is visible in browser tile requests; don't commit it. Without a key, only the eruv overlay is shown.
+Set `VITE_CARTO_BASEMAP_KEY` in `.env.local` for local use, or in Vercel's Environment Variables before deploying. Use a [CARTO Basemaps key](https://carto.com/basemaps/apikey/) restricted to the appropriate host. The key is visible in browser tile requests. Don't commit it.
+
+If CARTO is unavailable or the key is missing, `npm run dev` tries [OpenStreetMap tiles](https://operations.osmfoundation.org/policies/tiles/) for a detailed background. Their styling differs from CARTO. Production builds skip this step. Both modes draw the bundled neighborhood streets and names when hosted tiles are unavailable.
 
 ```sh
 npm install
