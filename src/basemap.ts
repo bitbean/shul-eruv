@@ -21,7 +21,11 @@ function streetNameMarker(name: string, position: L.LatLngExpression, angle: num
 }
 
 // Draw the bundled neighborhood streets when hosted tiles are unavailable.
-function addLocalStreets(map: L.Map, roads: Road[], boundaryNames: L.Marker[]) {
+function addLocalStreets(map: L.Map, roads: Road[]) {
+  // Hosted tiles already label these roads. Only draw our own on the fallback.
+  const boundaryNames = boundaryRoadNames.map(({ name, position, angle, offset }) =>
+    streetNameMarker(name, position, angle, offset).addTo(map)
+  );
   const streetLayer = L.layerGroup().addTo(map);
   const labels = L.layerGroup().addTo(map);
   const lines = roads.map(road => ({
@@ -84,9 +88,6 @@ export function addBasemap(map: L.Map, roads: Road[], key?: string) {
   pane.style.zIndex = "450";
   pane.style.pointerEvents = "none";
   map.attributionControl.addAttribution(osmCredit);
-  const boundaryNames = boundaryRoadNames.map(({ name, position, angle, offset }) =>
-    streetNameMarker(name, position, angle, offset).addTo(map)
-  );
 
   const tiles: L.TileLayer[] = [];
   function showTiles(layers: L.TileLayer[], fallback: () => void) {
@@ -107,7 +108,7 @@ export function addBasemap(map: L.Map, roads: Road[], key?: string) {
     for (const layer of layers) layer.on("load", checkLayer).addTo(map);
   }
 
-  const showStreets = () => addLocalStreets(map, roads, boundaryNames);
+  const showStreets = () => addLocalStreets(map, roads);
   function showFallback() {
     // A domain-restricted CARTO key can work in production but reject localhost.
     if (!import.meta.env.DEV) {

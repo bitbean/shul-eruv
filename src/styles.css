@@ -384,7 +384,8 @@ p {
   font-family: inherit;
 }
 
-.leaflet-tile-pane {
+.leaflet-tile-pane,
+.leaflet-street-names-pane .leaflet-layer {
   --print-basemap-filter: grayscale(1) brightness(0.75) contrast(2);
   filter: brightness(0.8) contrast(1.66);
 }
@@ -804,7 +805,8 @@ body.print-prep .map-canvas {
   height: 100%;
 }
 
-body.print-prep .leaflet-tile-pane {
+body.print-prep .leaflet-tile-pane,
+body.print-prep .leaflet-street-names-pane .leaflet-layer {
   filter: var(--print-basemap-filter);
 }
 
@@ -1409,7 +1411,8 @@ body.print-prep .notice-card li::before {
     display: none;
   }
 
-  .leaflet-tile-pane {
+  .leaflet-tile-pane,
+  .leaflet-street-names-pane .leaflet-layer {
     filter: var(--print-basemap-filter);
   }
 
