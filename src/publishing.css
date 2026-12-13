@@ -1,0 +1,20 @@
+.map-loading { display: grid; place-content: center; gap: 1rem; min-height: 100dvh; }
+.map-account, .publishing, .management, .draft { display: grid; gap: 7px; font-size: 12px; color: #415669; overflow-wrap: anywhere; }
+.map-account { text-align: center; }
+.map-account button { font-size: 13px; }
+.publishing { padding-bottom: 8px; border-bottom: 1px solid #dae4df; }
+.publishing button, .publishing input, .publishing select, .map-loading button {
+  background: white; color: #243949; border: 1px solid #c9d6d1; border-radius: 6px;
+  min-width: 0; font: inherit; padding: 7px;
+}
+.publishing .publish-button {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px;
+  color: white; background: #236447; border: 0; font-size: 14px; font-weight: 700;
+}
+.publishing .publish-button:hover:enabled { background: #17432f; }
+.publishing [role="alert"], .map-account [role="alert"] { color: #a32d25; }
+.management summary { font-weight: 700; padding: 5px 0; cursor: pointer; }
+.management form, .draft { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 9px; background: #f2f6f3; border-radius: 6px; }
+.management input, .draft span { grid-column: 1 / -1; }
+.management-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid #e1eae3; }
+.management-row span { flex: 1; min-width: 100px; }

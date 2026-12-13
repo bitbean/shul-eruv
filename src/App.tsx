@@ -34,10 +34,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  boundarySegments,
-  eruvConfig,
-  mapLabels,
-  mapShapes,
   type BoundaryKind,
   type BoundarySegment,
   type LatLngTuple,
@@ -49,6 +45,9 @@ import roadData from "./roads.json";
 import { followRoad, moveJoinedPoint, moveLine, nearestRoadPoint, replaceLine, type Road } from "./editorGeometry";
 import { parseConfig } from "./configImport";
 import { lockMapInteractions } from "./mapDragLock";
+import { local, type PublishedMap, type Access } from "./publishing";
+import { Management } from "./Management";
+import { useDraft } from "./useDraft";
 import HiddenShuls from "./HiddenShuls";
 
 const roads = roadData.roads as Road[];
@@ -62,8 +61,6 @@ const lightBasemap = {
 
 const cartoBasemapKey = import.meta.env.VITE_CARTO_BASEMAP_KEY?.trim();
 const PRINT_PREP_CLASS = "print-prep";
-const printPreviewDefaults = eruvConfig.map.printPreview;
-const SAVE_CONFIG_ENDPOINT = "/api/save-config";
 const sourceCodeUrl = import.meta.env.VITE_SOURCE_CODE_URL || __SOURCE_CODE_URL__;
 const mapLabelTypographyDefaults: Record<
   MapLabel["variant"],
@@ -73,20 +70,6 @@ const mapLabelTypographyDefaults: Record<
   handwritten: { fontSizePt: 12, fontWeight: 900 },
   plain: { fontSizePt: 9.4, fontWeight: 800 },
 };
-
-function cloneMapLabels(): MapLabel[] {
-  return mapLabels.map((label) => ({
-    ...label,
-    position: [...label.position] as LatLngTuple,
-  }));
-}
-
-function cloneBoundarySegments(): BoundarySegment[] {
-  return boundarySegments.map((segment) => ({
-    ...segment,
-    points: segment.points.map((point) => [...point] as LatLngTuple),
-  }));
-}
 
 function roundCoordinate(value: number) {
   return Number(value.toFixed(7));
@@ -98,16 +81,6 @@ function roundFontSize(value: number) {
 
 function clampNumber(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
-}
-
-function isSaveModeEnabled() {
-  if (!import.meta.env.DEV || typeof window === "undefined") {
-    return false;
-  }
-
-  const params = new URLSearchParams(window.location.search);
-
-  return params.get("edit") === "1" || params.get("save") === "1";
 }
 
 function getPointBetween(first: LatLngTuple, second: LatLngTuple): LatLngTuple {
@@ -178,8 +151,12 @@ function escapeHtml(value: string) {
     .replace(/'/g, "&#039;");
 }
 
-function App() {
-  const [loadedConfig, setLoadedConfig] = useState(eruvConfig);
+function App({ initial, access, account }: {
+  initial: PublishedMap; access?: Access; account: React.ReactNode;
+}) {
+  const {boundarySegments, mapLabels, mapShapes} = initial.config;
+  const [loadedConfig, setLoadedConfig] = useState(initial.config);
+  const canEdit = local || !!access;
   const config = loadedConfig;
   const { boundaryStyles, boundaryMarkers } = config;
   const printPreviewDefaults = config.map.printPreview;
@@ -205,7 +182,7 @@ function App() {
   const [isPrintEditing, setIsPrintEditing] = useState(false);
   const isEditing = isPrintPreview ? isPrintEditing : isEditMode;
   const [editableBoundarySegments, setEditableBoundarySegments] = useState(
-    cloneBoundarySegments,
+    () => structuredClone(boundarySegments),
   );
   const [selectedBoundarySegmentId, setSelectedBoundarySegmentId] = useState(
     () => boundarySegments[0]?.id ?? "",
@@ -214,7 +191,7 @@ function App() {
     useState(0);
   const [clickedBoundaryPoint, setClickedBoundaryPoint] =
     useState<{ segment: BoundarySegment; index: number } | null>(null);
-  const [editableMapLabels, setEditableMapLabels] = useState(cloneMapLabels);
+  const [editableMapLabels, setEditableMapLabels] = useState(() => structuredClone(mapLabels));
   const [selectedMapLabelId, setSelectedMapLabelId] = useState(
     () => mapLabels[0]?.id ?? "",
   );
@@ -223,10 +200,6 @@ function App() {
   );
   const [jsonCopyStatus, setJsonCopyStatus] = useState("Copy JSON");
   const [jsonOutput, setJsonOutput] = useState("");
-  const [jsonSaveStatus, setJsonSaveStatus] = useState("Save JSON");
-  const [jsonSaveError, setJsonSaveError] = useState("");
-  const [canSaveConfig] = useState(isSaveModeEnabled);
-
   const mapBounds = useMemo(
     () => L.latLngBounds((editableBoundarySegments.length ? editableBoundarySegments : boundarySegments).flatMap(s => s.points)),
     [editableBoundarySegments],
@@ -277,8 +250,6 @@ function App() {
   const markJsonDirty = useCallback(() => {
     setJsonCopyStatus("Copy JSON");
     setJsonOutput("");
-    setJsonSaveStatus("Save JSON");
-    setJsonSaveError("");
   }, []);
 
   const waitForFrames = useCallback((count: number) => {
@@ -371,7 +342,7 @@ function App() {
     const fitInitialView = () => {
       if (document.body.classList.contains(PRINT_PREP_CLASS)) return;
       map.invalidateSize(false);
-      map.fitBounds(mapBounds.pad(eruvConfig.map.screenFitPaddingRatio), {
+      map.fitBounds(mapBounds.pad(config.map.screenFitPaddingRatio), {
         animate: false,
         padding: [44, 44],
       });
@@ -854,19 +825,6 @@ function App() {
     return () => window.clearTimeout(timeoutId);
   }, [jsonCopyStatus]);
 
-  useEffect(() => {
-    if (jsonSaveStatus !== "Saved") {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(
-      () => setJsonSaveStatus("Save JSON"),
-      1800,
-    );
-
-    return () => window.clearTimeout(timeoutId);
-  }, [jsonSaveStatus]);
-
   const updatePrintZoom = useCallback((value: string) => {
     const nextValue = Number(value);
 
@@ -881,7 +839,7 @@ function App() {
       ),
     );
     markJsonDirty();
-  }, [markJsonDirty]);
+  }, [markJsonDirty, printPreviewDefaults]);
 
   const updateSelectedMapLabelFontSize = useCallback(
     (value: string) => {
@@ -1105,34 +1063,8 @@ function App() {
     }
   }, [buildUpdatedConfig]);
 
-  const saveUpdatedJson = useCallback(async () => {
-    if (!canSaveConfig) {
-      return;
-    }
-
-    setJsonSaveStatus("Saving...");
-    setJsonSaveError("");
-
-    try {
-      const response = await fetch(SAVE_CONFIG_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: buildUpdatedConfig() }),
-      });
-
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || `Save failed (${response.status})`);
-      }
-
-      setJsonSaveStatus("Saved");
-    } catch (error) {
-      setJsonSaveStatus("Save failed");
-      setJsonSaveError(
-        error instanceof Error ? error.message : "Unable to save JSON",
-      );
-    }
-  }, [buildUpdatedConfig, canSaveConfig]);
+  const draftJson = useMemo(() => JSON.stringify(buildUpdatedConfig()), [buildUpdatedConfig]);
+  const draft = useDraft(initial, access?.email, draftJson);
 
   const stepHistory = useCallback((direction: -1 | 1) => {
     const next = historyIndex.current + direction;
@@ -1276,22 +1208,28 @@ function App() {
     setEditorStatus("JSON exported.");
   }
 
+  function loadDraft(next: EruvConfig, message: string, base = draft.version) {
+    draft.setBase(base);
+    setClickedBoundaryPoint(null);
+    setSelectedBoundaryPointIndex(0);
+    setLoadedConfig(next);
+    setEditableBoundarySegments(structuredClone(next.boundarySegments));
+    setEditableMapLabels(structuredClone(next.mapLabels));
+    setEditableMapShapes(structuredClone(next.mapShapes));
+    setPrintZoomPercent(next.map.printPreview.defaultZoomPercent);
+    setSelectedBoundarySegmentId(next.boundarySegments[0].id);
+    setSelectedMapLabelId(next.mapLabels[0]?.id ?? "");
+    setSelectedShapeId("");
+    markJsonDirty();
+    setEditorStatus(message);
+    requestAnimationFrame(() => mapRef.current?.fitBounds(L.latLngBounds(next.boundarySegments.flatMap(s => s.points)), { padding: [40,40] }));
+  }
+
   async function importJson(file?: File) {
     if (!file) return;
     try {
       if (file.size > 2 * 1024 * 1024) throw new Error("JSON must be smaller than 2 MB.");
-      const next = parseConfig(await file.text());
-      setLoadedConfig(next);
-      setEditableBoundarySegments(structuredClone(next.boundarySegments));
-      setEditableMapLabels(structuredClone(next.mapLabels));
-      setEditableMapShapes(structuredClone(next.mapShapes));
-      setPrintZoomPercent(next.map.printPreview.defaultZoomPercent);
-      setSelectedBoundarySegmentId(next.boundarySegments[0].id);
-      setSelectedMapLabelId(next.mapLabels[0]?.id ?? "");
-      setSelectedShapeId("");
-      markJsonDirty();
-      setEditorStatus(`Imported ${file.name}.`);
-      requestAnimationFrame(() => mapRef.current?.fitBounds(L.latLngBounds(next.boundarySegments.flatMap(s => s.points)), { padding: [40,40] }));
+      loadDraft(parseConfig(await file.text()), `Imported ${file.name}.`);
     } catch (error) { setEditorStatus(error instanceof Error ? error.message : "Unable to import JSON."); }
     if (importInputRef.current) importInputRef.current.value = "";
   }
@@ -1360,9 +1298,10 @@ function App() {
             <Printer size={17} aria-hidden="true" />
             Print letter
           </button>
-          <button type="button" onClick={openEditor} className="full-action">
-            <Pencil size={17} aria-hidden="true" /> Edit map
-          </button>
+          {account}
+          {canEdit && <button type="button" onClick={openEditor} className="full-action">
+            <Pencil size={17} aria-hidden="true" /> Edit map{access && draft.dirty ? " · Unsaved" : access && draft.drafts.length ? " · Recover draft" : ""}
+          </button>}
           <button
             type="button"
             aria-pressed={showBoundary}
@@ -1450,8 +1389,31 @@ function App() {
             </button>}
             <button type="button" className="editor-close" title={isPrintPreview ? "Close print preview" : "Close editor"} aria-label={isPrintPreview ? "Close print preview" : "Close editor"} onClick={() => isPrintPreview ? closePrintPreview() : setIsEditMode(false)}><X size={18} /></button>
           </div>
+          {access && isEditing && <div className="publishing">
+            <button type="button" className="publish-button" disabled={draft.busy || !draft.dirty || draft.stale}
+              onClick={draft.publish}><Save size={16}/>{draft.busy ? "Saving…" : "Save & Publish"}</button>
+            <div role="status">{draft.dirty ? "Unpublished changes" : "Published · version " + draft.version}</div>
+            {draft.error && <span role="alert">{draft.error}</span>}
+            {draft.warning && <span role="alert">{draft.warning}</span>}
+            {draft.stale && <div role="alert">
+              This draft is based on an older map. Export it before returning to the latest version.
+              <button onClick={() => location.reload()}>Reload published map</button>
+            </div>}
+            {draft.drafts.map(item => <div className="draft" key={item.key}>
+              <span>Draft from {new Date(item.time).toLocaleString()} · v{item.base}</span>
+              <button disabled={draft.busy} onClick={() => {
+                if (draft.dirty && !confirm("Replace your current changes with this draft?")) return;
+                try {
+                  loadDraft(parseConfig(item.json), "Draft recovered.", item.base);
+                  draft.remove(item);
+                } catch { setEditorStatus("This draft is invalid."); }
+              }}>Recover draft</button>
+              <button onClick={() => { if (confirm("Discard this saved draft?")) draft.remove(item); }}>Discard</button>
+            </div>)}
+            <Management access={access} version={draft.version} load={loadDraft}/>
+          </div>}
           <div className="preview-map-controls">
-          {isPrintPreview && <label className="snap-toggle">
+          {canEdit && isPrintPreview && <label className="snap-toggle">
             <input type="checkbox" checked={isPrintEditing} onChange={event => setIsPrintEditing(event.currentTarget.checked)}/> Edit map in preview
           </label>}
           <div className="editor-commands" data-history-version={historyVersion}>
@@ -1712,23 +1674,6 @@ function App() {
               )}
               {jsonCopyStatus}
             </button>
-            {canSaveConfig ? (
-              <button
-                type="button"
-                className="primary-action full-action"
-                onClick={saveUpdatedJson}
-              >
-                {jsonSaveStatus === "Saved" ? (
-                  <Check size={16} aria-hidden="true" />
-                ) : (
-                  <Save size={16} aria-hidden="true" />
-                )}
-                {jsonSaveStatus}
-              </button>
-            ) : null}
-            {jsonSaveError ? (
-              <p className="save-error-message">{jsonSaveError}</p>
-            ) : null}
             {jsonOutput ? (
               <label className="json-output-field">
                 Updated JSON
