@@ -13,7 +13,7 @@
     "ר׳ מענדיל קרבץ",
     "ר׳ יהושע רודניצקי",
     "ר׳ יוסף סאסמאן",
-    "ר׳ מאיר קאוואלענקא",
+    "ר׳ מאיר קאמאלענקא",
     "ר׳ בנימן ראבינאוויץ"
   ],
   "configNote": "Visual reconstruction of the supplied November 2026 reference photograph, not a surveyed or independently verified boundary. Handwritten names and additions require confirmation by the vaad. Street-following sections are aligned to OpenStreetMap road centerlines for display. Coordinates are approximate.",
@@ -66,7 +66,7 @@
   "notes": [
     "The עירוב may not be used until one is absolutely familiar with the map and its boundaries. Please tell your guests.",
     "Please notify R' Yehoshua Rudnicki (914-420-3188) if one sees a fence down or that construction was done. The עירוב is relying on front or back fences in border areas.",
-    "Those properties at the end of the עירוב should check that their backyards are enclosed with a fence 40\" tall (eg. Arizona, Brookwood Pkwy, Citadel, Alaska, and Bryant Avenues, Oregon, South New Prospect).",
+    "Those properties at the end of the עירוב should check that their backyards are enclosed with a fence 40\" tall (eg. Arizona, Brookwood Pkwy, Citadel, Alaska, and Bryant Avenues).",
     "If there is a snow storm or heavy winds on a Friday or שבת, the עירוב must be assumed פסול until the hotline is updated verifying its validity.",
     "The עירוב is to enhance כבוד שבת. Please refrain from doing things not in the spirit of שבת in order to preserve קדושת שבת.",
     "This עירוב map is to ensure that there is no חילול שבת due to unclear boundaries. For exact boundaries, please contact R' Yehoshua Rudnicki."
@@ -86,14 +86,14 @@
     },
     {
       "id": "outer-sidewalk-warning",
-      "label": "The outer sidewalk and street at the corner of Louisiana and Oregon areas are out of the עירוב.",
+      "label": "The outer sidewalk at the corner of Louisiana and Oregon is out of the עירוב.",
       "position": [
-        40.1181269,
-        -74.2519802
+        40.1180331,
+        -74.2523098
       ],
       "variant": "callout",
-      "widthPx": 105,
-      "rotationDeg": 68,
+      "widthPx": 72,
+      "rotationDeg": 0,
       "fontSizePt": 6.2,
       "fontWeight": 400
     },
@@ -101,12 +101,12 @@
       "id": "sidewalk-property-warning",
       "label": "Sidewalk + property are included starting at the telephone pole between these houses.",
       "position": [
-        40.120854,
-        -74.2443847
+        40.1199163,
+        -74.2449923
       ],
       "variant": "callout",
-      "widthPx": 112,
-      "rotationDeg": 90,
+      "widthPx": 71,
+      "rotationDeg": 0,
       "fontSizePt": 6.2,
       "fontWeight": 400
     },
@@ -124,14 +124,14 @@
     },
     {
       "id": "woods-karfef-label",
-      "label": "woods\nקרפף",
+      "label": "woods is out of eruv\n(קרפף)",
       "position": [
-        40.12155,
-        -74.246901
+        40.1213401,
+        -74.2467741
       ],
       "variant": "plain",
       "color": "#aa4841",
-      "widthPx": 26,
+      "widthPx": 52,
       "fontSizePt": 5,
       "fontWeight": 600
     },
@@ -167,20 +167,20 @@
       "label": "Handwritten park outline (approximate)",
       "points": [
         [
-          40.1216931,
-          -74.2472221
+          40.1214778,
+          -74.2471945
         ],
         [
-          40.121723,
-          -74.2466166
+          40.1215391,
+          -74.2462335
         ],
         [
-          40.1209439,
-          -74.2465671
+          40.1208042,
+          -74.2462135
         ],
         [
-          40.1209039,
-          -74.2470862
+          40.1208961,
+          -74.247675
         ]
       ],
       "strokeColor": "#aa4841",
@@ -216,12 +216,12 @@
           -74.2528815
         ],
         [
-          40.1248168,
-          -74.2521376
+          40.1248152,
+          -74.2520996
         ],
         [
-          40.124479,
-          -74.250538
+          40.1244927,
+          -74.2515383
         ],
         [
           40.124471,
@@ -452,36 +452,12 @@
           -74.253779
         ],
         [
-          40.122029,
-          -74.253552
+          40.1219929,
+          -74.2531726
         ],
         [
-          40.122026,
-          -74.253361
-        ],
-        [
-          40.121996,
-          -74.253182
-        ],
-        [
-          40.121921,
-          -74.252958
-        ],
-        [
-          40.121798,
-          -74.252711
-        ],
-        [
-          40.121671,
-          -74.252491
-        ],
-        [
-          40.121619,
-          -74.252353
-        ],
-        [
-          40.121583,
-          -74.252179
+          40.1216015,
+          -74.2522685
         ],
         [
           40.1215707,
@@ -504,35 +480,11 @@
           -74.2518612
         ],
         [
-          40.1220627,
-          -74.2511645
+          40.1220563,
+          -74.2508903
         ]
       ],
       "note": "Follows Citadel Drive and the west side of Shaw Court, then continues east along the off-street step shown in the reference."
-    },
-    {
-      "id": "drew-park-alaska-full-street",
-      "label": "Drew Court to Alaska, west of the park",
-      "kind": "fullStreet",
-      "points": [
-        [
-          40.1231549,
-          -74.2466535
-        ],
-        [
-          40.1218829,
-          -74.247321
-        ],
-        [
-          40.1209039,
-          -74.2471356
-        ],
-        [
-          40.1205943,
-          -74.2457216
-        ]
-      ],
-      "note": "Separate green inner boundary passes west of the marked park, then turns toward Alaska."
     },
     {
       "id": "brookwood-sidewalk-street-stop",
@@ -896,7 +848,11 @@
         -74.2538475
       ],
       "type": "reference",
-      "description": "Address 4 on the printed Bryant boundary."
+      "description": "Address 4 on the printed Bryant boundary.",
+      "labelOffsetPx": [
+        0,
+        -13
+      ]
     },
     {
       "id": "marker-42-citadel",
@@ -906,37 +862,11 @@
         -74.2537845
       ],
       "type": "reference",
-      "description": "Address 42 on the Citadel boundary."
-    },
-    {
-      "id": "marker-50-drew",
-      "label": "50",
-      "position": [
-        40.1232014,
-        -74.2467402
-      ],
-      "type": "reference",
-      "description": "Address 50 at Drew Court on the reference."
-    },
-    {
-      "id": "marker-84",
-      "label": "84",
-      "position": [
-        40.1220826,
-        -74.2472592
-      ],
-      "type": "reference",
-      "description": "Address 84 on the inner eastern boundary."
-    },
-    {
-      "id": "marker-83",
-      "label": "83",
-      "position": [
-        40.1218829,
-        -74.247321
-      ],
-      "type": "reference",
-      "description": "Address 83 on the inner eastern boundary."
+      "description": "Address 42 on the Citadel boundary.",
+      "labelOffsetPx": [
+        6,
+        -11
+      ]
     },
     {
       "id": "marker-52",
@@ -946,7 +876,11 @@
         -74.245621
       ],
       "type": "reference",
-      "description": "Address 52 beside the dotted boundary."
+      "description": "Address 52 beside the dotted boundary.",
+      "labelOffsetPx": [
+        15,
+        -2
+      ]
     },
     {
       "id": "marker-50",
@@ -956,7 +890,11 @@
         -74.2456535
       ],
       "type": "reference",
-      "description": "Address 50 beside the solid boundary."
+      "description": "Address 50 beside the solid boundary.",
+      "labelOffsetPx": [
+        17,
+        3
+      ]
     }
   ]
 }
