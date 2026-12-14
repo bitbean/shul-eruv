@@ -32,6 +32,7 @@ export type BoundaryMarker = {
   id: string;
   label: string;
   position: LatLngTuple;
+  labelOffsetPx?: [number, number];
   type: MarkerType;
   description: string;
 };

@@ -35,7 +35,10 @@ const schema = z.object({
     fontSizePt: z.number().min(4).max(36).optional(), fontWeight: z.number().min(100).max(950).optional(),
     widthPx: z.number().min(20).max(500).optional(), rotationDeg: z.number().min(-180).max(180).optional(), color: color.optional(),
   }).passthrough()).max(1000),
-  boundaryMarkers: z.array(z.object({ id, label: text, position: point, type: z.enum(["start", "stop", "reference"]), description: text }).passthrough()).max(1000),
+  boundaryMarkers: z.array(z.object({
+    id, label: text, position: point, type: z.enum(["start", "stop", "reference"]), description: text,
+    labelOffsetPx: z.tuple([z.number(), z.number()]).optional(),
+  }).passthrough()).max(1000),
   mapShapes: z.array(z.object({ id, label: text, points: z.array(point).min(3).max(10000), strokeColor: color, fillColor: color, fillOpacity: z.number().min(0).max(1), weight }).passthrough()).max(1000),
 }).passthrough();
 

@@ -52,6 +52,11 @@ import { useDraft } from "./useDraft";
 import HiddenShuls from "./HiddenShuls";
 
 const roads = roadData.roads as Road[];
+const defaultMarkerOffset: [number, number] = [0, -16];
+const markerSteps = new Map<string, [number, number]>([
+  ["ArrowLeft", [-1, 0]], ["ArrowRight", [1, 0]],
+  ["ArrowUp", [0, -1]], ["ArrowDown", [0, 1]],
+]);
 type EditSnapshot = { config: EruvConfig; segments: BoundarySegment[]; labels: MapLabel[]; shapes: MapShape[]; zoom: number };
 
 const cartoBasemapKey = import.meta.env.VITE_CARTO_BASEMAP_KEY?.trim();
@@ -243,6 +248,7 @@ function App({ initial, access, account }: {
     selectedBoundarySegment?.points.length ?? 0;
   const selectBoundaryLine = useCallback((id: string) => {
     setClickedBoundaryPoint(null);
+    setSelectedMarkerId("");
     setSelectedBoundarySegmentId(id);
   }, []);
 
@@ -264,6 +270,36 @@ function App({ initial, access, account }: {
     setJsonCopyStatus("Copy JSON");
     setJsonOutput("");
   }, []);
+
+  const moveMarkerLabel = useCallback((id: string, x: number, y: number) => {
+    setLoadedConfig(current => ({
+      ...current,
+      boundaryMarkers: current.boundaryMarkers.map(marker => {
+        if (marker.id !== id) return marker;
+        const [dx, dy] = marker.labelOffsetPx ?? defaultMarkerOffset;
+        const labelOffsetPx: [number, number] = [dx + x, dy + y];
+        return { ...marker, labelOffsetPx };
+      }),
+    }));
+    markJsonDirty();
+  }, [markJsonDirty]);
+
+  useEffect(() => {
+    if (!isEditing || !showMarkers || !selectedMarker) return;
+    const nudge = (event: KeyboardEvent) => {
+      const step = markerSteps.get(event.key);
+      if (!step || event.defaultPrevented || event.isComposing || event.altKey ||
+          event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.target instanceof Element &&
+          event.target.closest("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      moveMarkerLabel(selectedMarker.id, ...step);
+    };
+    // Handle arrows before Leaflet pans an unlocked map.
+    window.addEventListener("keydown", nudge, true);
+    return () => window.removeEventListener("keydown", nudge, true);
+  }, [isEditing, showMarkers, selectedMarker, moveMarkerLabel]);
 
   const waitForFrames = useCallback((count: number) => {
     return new Promise<void>((resolve) => {
@@ -476,6 +512,7 @@ function App({ initial, access, account }: {
             });
 
             vertexMarker.on("click", () => {
+              setSelectedMarkerId("");
               setClickedBoundaryPoint({ segment, index: pointIndex });
               setSelectedBoundaryPointIndex(pointIndex);
             });
@@ -589,6 +626,7 @@ function App({ initial, access, account }: {
     if (showMarkers) {
       boundaryMarkers.forEach((marker) => {
         const markerLayer = L.circleMarker(marker.position, {
+          pane: "tooltipPane", // Keep dots visible above nearby callouts on small screens.
           radius: 2,
           color: "#17212f",
           fillColor: "#222222",
@@ -597,15 +635,32 @@ function App({ initial, access, account }: {
           weight: 0,
         });
 
-        markerLayer.bindTooltip(escapeHtml(marker.label), {
-          className: isEditing && marker.id === selectedMarkerId ? "marker-label marker-selected" : "marker-label",
-          direction: "top",
-          offset: [0, -2],
-          permanent: true,
+        // Keep the number a fixed pixel distance from the dot at every zoom.
+        const [dx, dy] = marker.labelOffsetPx ?? defaultMarkerOffset;
+        const number = L.marker(marker.position, {
+          pane: "tooltipPane",
+          title: marker.description,
+          draggable: isEditing,
+          keyboard: isEditing,
           interactive: isEditing,
-        });
+          icon: L.divIcon({
+            className: isEditing && marker.id === selectedMarkerId ? "marker-label marker-selected" : "marker-label",
+            html: escapeHtml(marker.label),
+            iconSize: [24, 16],
+            iconAnchor: [12 - dx, 8 - dy],
+          }),
+        }).addTo(group);
         if (isEditing) {
           markerLayer.on("click", () => selectMarker(marker.id));
+          number.on("click", () => selectMarker(marker.id));
+          number.on("dragstart", lockMap);
+          number.on("dragend", () => {
+            releaseMap();
+            const delta = map.latLngToLayerPoint(number.getLatLng()).subtract(map.latLngToLayerPoint(marker.position));
+            clearClickedPoint();
+            setSelectedMarkerId(marker.id);
+            moveMarkerLabel(marker.id, delta.x, delta.y);
+          });
         } else {
           markerLayer.bindPopup(`<strong>${escapeHtml(marker.label)}</strong><br />${escapeHtml(marker.description)}`);
         }
@@ -714,6 +769,7 @@ function App({ initial, access, account }: {
     boundaryMarkers,
     selectedMarkerId,
     selectMarker,
+    moveMarkerLabel,
     markJsonDirty,
     selectedBoundarySegmentId,
     selectedBoundaryPointIndex,
@@ -1106,7 +1162,7 @@ function App({ initial, access, account }: {
     return true;
   }, [markJsonDirty]);
 
-  function deleteSelectedMarker() {
+  const deleteSelectedMarker = useCallback(() => {
     if (!selectedMarker || !showMarkers) return;
     setLoadedConfig(current => ({
       ...current,
@@ -1115,7 +1171,7 @@ function App({ initial, access, account }: {
     setSelectedMarkerId("");
     markJsonDirty();
     setEditorStatus(`Deleted marker ${selectedMarker.label}.`);
-  }
+  }, [markJsonDirty, selectedMarker, showMarkers]);
 
   const deleteSelectedBoundary = useCallback(() => {
     if (!showBoundary || !selectedBoundarySegment || editableBoundarySegments.length <= 1) return false;
@@ -1158,17 +1214,22 @@ function App({ initial, access, account }: {
       if (event.ctrlKey !== event.metaKey && event.key.toLowerCase() === "z") {
         if (stepHistory(event.shiftKey ? 1 : -1)) event.preventDefault();
       } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat &&
-          (event.key === "Delete" || event.key === "Backspace") && showBoundary &&
-          clickedBoundaryPoint?.segment === selectedBoundarySegment &&
-          clickedBoundaryPoint.index === selectedBoundaryPointIndex) {
-        event.preventDefault();
-        requestPointRemoval();
+          (event.key === "Delete" || event.key === "Backspace")) {
+        if (showMarkers && selectedMarker) {
+          event.preventDefault();
+          deleteSelectedMarker();
+        } else if (showBoundary && clickedBoundaryPoint?.segment === selectedBoundarySegment &&
+                   clickedBoundaryPoint.index === selectedBoundaryPointIndex) {
+          event.preventDefault();
+          requestPointRemoval();
+        }
       }
     };
 
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [clickedBoundaryPoint, isEditing, requestPointRemoval, selectedBoundaryPointIndex, selectedBoundarySegment, showBoundary, stepHistory]);
+  }, [clickedBoundaryPoint, deleteSelectedMarker, isEditing, requestPointRemoval, selectedBoundaryPointIndex,
+      selectedBoundarySegment, selectedMarker, showBoundary, showMarkers, stepHistory]);
 
   function patchLabel(patch: Partial<MapLabel>) {
     if (!selectedMapLabel) return;
@@ -1546,7 +1607,7 @@ function App({ initial, access, account }: {
               <span>Address marker</span>
               <select value={selectedMarkerId} disabled={!showMarkers || !boundaryMarkers.length}
                 onChange={event => selectMarker(event.currentTarget.value)}>
-                <option value="">{boundaryMarkers.length ? "Click a number or select a marker" : "No markers left"}</option>
+                <option value="">{boundaryMarkers.length ? "Select a marker" : "No markers left"}</option>
                 {boundaryMarkers.map(marker => (
                   <option key={marker.id} value={marker.id}>
                     {marker.label}{marker.description && ` — ${marker.description}`}
@@ -1554,7 +1615,9 @@ function App({ initial, access, account }: {
                 ))}
               </select>
             </label>
+            {showMarkers && boundaryMarkers.length > 0 && <small>Drag a number or use the arrow keys to move it one pixel at a time. Delete or Backspace removes the highlighted number and its dot.</small>}
             <button type="button" className="label-edit-reset" disabled={!showMarkers || !selectedMarker}
+              aria-keyshortcuts="Delete Backspace"
               onClick={deleteSelectedMarker}>
               <Trash2 size={15} aria-hidden="true"/> Delete marker
             </button>

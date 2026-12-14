@@ -419,18 +419,18 @@ p {
   paint-order: stroke fill;
 }
 
-.marker-label {
-  border: 0;
-  padding: 0 2px;
-  background: transparent;
-  box-shadow: none;
+.leaflet-marker-icon.marker-label {
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  line-height: 1;
   color: #17212f;
   font-size: 0.78rem;
   font-weight: 400;
 }
 
-.marker-label::before {
-  display: none;
+.marker-label.leaflet-marker-draggable {
+  cursor: grab;
 }
 
 @media screen {
@@ -1523,8 +1523,7 @@ body.print-prep .notice-card li::before {
     box-shadow: none;
   }
 
-  .marker-label {
-    padding: 0.02in 0.04in;
+  .leaflet-marker-icon.marker-label {
     font-size: 7pt;
   }
 
