@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Readable } from "node:stream";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Firestore } from "@google-cloud/firestore";
 import { execute, googleEmail, publicMap } from "../server/map.ts";
+import { handleHiddenItems } from "../api/hidden-items.ts";
 
 const json = JSON.stringify(JSON.parse(readFileSync(new URL("../src/eruvConfig.json", import.meta.url), "utf8")));
 const owner = "owner@example.org";
@@ -60,6 +63,50 @@ test("shuls require a current editor or admin role and stay out of the public ma
     if (original === undefined) delete process.env.SHUL_MAP_ITEMS;
     else process.env.SHUL_MAP_ITEMS = original;
   }
+});
+
+test("shul names save privately, reject stale edits and reach password viewers", async t => {
+  const {run, data} = setup();
+  const original = process.env.SHUL_MAP_ITEMS;
+  t.after(() => {
+    if (original === undefined) delete process.env.SHUL_MAP_ITEMS;
+    else process.env.SHUL_MAP_ITEMS = original;
+  });
+  const first = {name: "First", position: [40, -74]};
+  const second = {name: "Second", position: [40.1, -74]};
+  process.env.SHUL_MAP_ITEMS = JSON.stringify([first, second]);
+  const name = "בית מדרש\nלדוגמה";
+  const edit = {action: "renameShul", previous: first.name, position: first.position, name};
+  await assert.rejects(run("visitor@example.org", edit), {status: 403});
+  for (const invalid of ["  ", "a\nb\nc", "a".repeat(121)]) {
+    await assert.rejects(run(editor, {...edit, name: invalid}), {status: 400});
+  }
+  await assert.rejects(run(editor, {...edit, position: [0, 0]}), {status: 409});
+  assert.deepEqual(await run(editor, edit), {name});
+  await assert.rejects(run(owner, {...edit, name: "Stale edit"}), {status: 409});
+  process.env.SHUL_MAP_ITEMS = JSON.stringify([second, first]);
+  const items = [second, {...first, name}];
+  assert.deepEqual(await run(owner, {action: "shuls"}), {items});
+  assert.deepEqual(data.get("maps/current"), {version: 1, json});
+  assert.equal(data.has("versions/2"), false);
+
+  const env = {SHUL_MAP_ITEMS: process.env.SHUL_MAP_ITEMS, SHUL_MAP_PASSWORD: "x".repeat(20), SHUL_MAP_SESSION_KEY: "y".repeat(32)};
+  let reads = 0;
+  async function unlock(password: string) {
+    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({password}))]), {
+      method: "POST", headers: {"content-type": "application/json"},
+    }) as IncomingMessage;
+    let body;
+    const res = {writeHead() {}, setHeader() {}, end(value: string) { body = JSON.parse(value).items; }} as unknown as ServerResponse;
+    await handleHiddenItems(req, res, env, async () => {
+      reads++;
+      return data.get("private/shulNames").names;
+    });
+    return body;
+  }
+  assert.equal(await unlock("wrong"), undefined);
+  assert.equal(reads, 0);
+  assert.deepEqual(await unlock(env.SHUL_MAP_PASSWORD), items);
 });
 
 test("only admins can manage access, and removal takes effect on the next save", async () => {

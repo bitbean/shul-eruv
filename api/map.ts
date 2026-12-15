@@ -1,12 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Firestore } from "@google-cloud/firestore";
-import { getVercelOidcToken } from "@vercel/oidc";
-import { IdentityPoolClient } from "google-auth-library";
+import { db, projectId } from "../server/firestore.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
 import { execute, googleEmail, MapError, publicMap } from "../server/map.js";
 
-const projectId = "brookwood-eruv-map";
 const keys = createRemoteJWKSet(new URL(
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
 ));
@@ -29,18 +26,6 @@ async function verify(token: string) {
   if (identity.iat > now || identity.auth_time > now) throw new Error("Future token");
   return identity;
 }
-const db = new Firestore({
-  projectId, preferRest: true,
-  authClient: new IdentityPoolClient({
-    type: "external_account",
-    audience: "//iam.googleapis.com/projects/147388000537/locations/global/workloadIdentityPools/vercel/providers/shul-eruv",
-    subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
-    token_url: "https://sts.googleapis.com/v1/token",
-    subject_token_supplier: { getSubjectToken: () => getVercelOidcToken() },
-    scopes: ["https://www.googleapis.com/auth/cloud-platform"],
-  }),
-});
-
 async function readBody(req: IncomingMessage & { body?: unknown }) {
   if (!req.headers["content-type"]?.startsWith("application/json")) throw new MapError(415, "JSON required.");
   if (req.body !== undefined) return req.body;

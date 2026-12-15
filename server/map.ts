@@ -1,7 +1,7 @@
 import type { Firestore } from "@google-cloud/firestore";
 import { z } from "zod";
 import { parseConfig } from "../src/configImport.js";
-import { readShuls } from "./shuls.js";
+import { readShuls, shulName, shulNamesPath, shulPosition } from "./shuls.js";
 
 export class MapError extends Error {
   status: number;
@@ -16,6 +16,7 @@ const email = z.string().trim().toLowerCase().max(254).email();
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("access") }),
   z.object({ action: z.literal("shuls") }),
+  z.object({ action: z.literal("renameShul"), position: shulPosition, previous: z.string(), name: shulName }),
   z.object({ action: z.literal("users") }),
   z.object({ action: z.literal("setRole"), email, role: z.enum(["editor", "admin"]).nullable() }),
   z.object({ action: z.literal("history"), before: version.optional() }),
@@ -51,9 +52,21 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
     switch (cmd.action) {
       case "access":
         return { email: actor, role };
-      case "shuls": {
-        const items = readShuls(process.env.SHUL_MAP_ITEMS);
+      case "shuls":
+      case "renameShul": {
+        const ref = db.doc(shulNamesPath);
+        const names = (await tx.get(ref)).get("names") ?? {};
+        const items = readShuls(process.env.SHUL_MAP_ITEMS, names);
         if (!items) throw new MapError(503, "Shul access is unavailable.");
+        if (cmd.action === "renameShul") {
+          const key = cmd.position.join(",");
+          const item = items.find(shul => shul.position.join(",") === key);
+          if (!item || item.name !== cmd.previous) {
+            throw new MapError(409, "This shul changed. Hide and show shuls again to refresh.");
+          }
+          tx.set(ref, { names: { ...names, [key]: cmd.name } });
+          return { name: cmd.name };
+        }
         return { items };
       }
       case "users": {

@@ -49,7 +49,7 @@ import { addLabelResizeHandles } from "./labelResize";
 import { local, type PublishedMap, type Access } from "./publishing";
 import { Management } from "./Management";
 import { useDraft } from "./useDraft";
-import HiddenShuls, { shulLink, ShulToggle } from "./HiddenShuls";
+import HiddenShuls, { shulLink, useShulControls } from "./HiddenShuls";
 
 const roads = roadData.roads as Road[];
 const defaultMarkerOffset: [number, number] = [0, -16];
@@ -178,6 +178,7 @@ function App({ initial, access, account }: {
   const [historyVersion, setHistoryVersion] = useState(0);
   const mapNodeRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const shulControls = useShulControls(mapRef, !!access);
   const overlayRef = useRef<L.FeatureGroup | null>(null);
   const tileLayersRef = useRef<L.TileLayer[]>([]);
   const [showBoundary, setShowBoundary] = useState(true);
@@ -1448,7 +1449,7 @@ function App({ initial, access, account }: {
             <MapPinned size={17} aria-hidden="true" />
             Markers
           </button>
-          {access && <ShulToggle mapRef={mapRef} />}
+          {!isEditing && shulControls}
         </section>
 
         <section className="legend-card" aria-label="Boundary legend">
@@ -1549,6 +1550,7 @@ function App({ initial, access, account }: {
               <button onClick={() => { if (confirm("Discard this saved draft?")) draft.remove(item); }}>Discard</button>
             </div>)}
             <Management access={access} version={draft.version} load={loadDraft}/>
+            {shulControls}
           </div>}
           <div className="preview-map-controls">
           {canEdit && isPrintPreview && <label className="snap-toggle">

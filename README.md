@@ -9,6 +9,7 @@ Interactive eruv map for Jackson, NJ, built with React, TypeScript, Vite, and Le
 - **Print letter** opens a preview for 8.5 x 11 paper with adjustable map zoom.
 - **Sign in with Google to edit** checks your verified email against the map's user list. Visitors can view and print without signing in.
 - **Show shuls** lets signed-in editors and admins display private shul locations on the map and in print. Select **Hide shuls** to remove them.
+- **Show shuls → Edit shul** lets you select a shul and change its name. Long names wrap automatically. Press Enter to set the line break yourself. **Save shul name** updates the private layer for signed-in users and password-link viewers independently of **Save & Publish**.
 - **Edit map → Manage users** lets admins add an email, change its role or remove access. The owner is protected. Adding an email grants access without sending an invitation.
 - **Save & Publish** updates the shared map. Visitors see the new version on their next page load. An older open tab cannot overwrite a newer version.
 - **Version history → Load draft** opens a past revision for review. Publishing it creates a new revision.
@@ -36,7 +37,9 @@ Run `npm test` and `npm run build` before release.
 
 Firebase Auth uses Google with the public app configuration in `src/firebase-web.json`. Vercel serves `/api/map`. It validates Firebase signatures and checks the current user role inside every Firestore transaction. Only the production Vercel identity has the application database role via workload identity federation. No service account key is required. Firestore rules reject all direct browser access.
 
-The live map is stored in `maps/current`. Each publish creates an immutable copy in `versions/{version}` with an author and timestamp. User roles live in `users/{lowercase email}`. Redeployment does not seed or overwrite any records. Private shuls come from the server's `SHUL_MAP_ITEMS` setting through a role-checked request or the existing password-protected link. They stay out of published map data.
+The live map is stored in `maps/current`. Each publish creates an immutable copy in `versions/{version}` with an author and timestamp. User roles live in `users/{lowercase email}`. Redeployment does not seed or overwrite any records.
+
+Private shuls come from the server's `SHUL_MAP_ITEMS` setting through a role-checked request or the existing password-protected link. Firestore stores name overrides in `private/shulNames`, keyed by each pin's coordinates. Changing a pin's coordinates in the server configuration resets its displayed name to the configured default. Private names stay out of published map data and JSON exports.
 
 For a new domain, update Firebase Auth authorized domains. For a new project or team, also update the provider in `api/map.ts` and the Google Cloud workload identity binding. Deploy changed rules with `firebase deploy --only firestore:rules --project brookwood-eruv-map`.
 

@@ -102,8 +102,8 @@ export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
   );
 }
 
-export function ShulToggle({ mapRef }: { mapRef: RefObject<L.Map> }) {
-  const [show, setShow] = useState(shulLink);
+export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean) {
+  const [show, setShow] = useState(authorized && shulLink);
   const [items, setItems] = useState<Shul[]>();
   const [error, setError] = useState("");
 
@@ -122,6 +122,7 @@ export function ShulToggle({ mapRef }: { mapRef: RefObject<L.Map> }) {
 
   useShulMarkers(mapRef, items);
 
+  if (!authorized) return null;
   return <>
     <button type="button" className="full-action" aria-pressed={show} onClick={() => {
       setError("");
@@ -132,7 +133,66 @@ export function ShulToggle({ mapRef }: { mapRef: RefObject<L.Map> }) {
       {show ? (items ? "Hide shuls" : "Loading shuls…") : "Show shuls"}
     </button>
     {error && <span className="full-action" role="alert">{error}</span>}
+    {items && <ShulEditor items={items} onSaved={(selected, name) => {
+      setItems(current => current?.map(item => item === selected ? { ...item, name } : item));
+    }} />}
   </>;
+}
+
+function ShulEditor({ items, onSaved }: { items: Shul[]; onSaved: (selected: Shul, name: string) => void }) {
+  const [index, setIndex] = useState(0);
+  const [name, setName] = useState(items[0].name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const selected = items[index];
+  const invalid = name.trim().split("\n").length > 2;
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || invalid || !name.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request<{ name: string }>({
+        action: "renameShul", position: selected.position, previous: selected.name, name,
+      });
+      onSaved(selected, result.name);
+      setName(result.name);
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t save the shul name.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <details className="shul-editor full-action">
+    <summary>Edit shul</summary>
+    <form onSubmit={save}>
+      <label>Shul
+        <select dir="auto" value={index} disabled={busy} onChange={e => {
+          const next = Number(e.target.value);
+          setIndex(next);
+          setName(items[next].name);
+          setSaved(false);
+          setError("");
+        }}>
+          {items.map((item, i) => <option key={item.position.join(",")} value={i}>{item.name}</option>)}
+        </select>
+      </label>
+      <label>Shul name
+        <textarea dir="auto" required rows={2} maxLength={120} value={name} disabled={busy}
+          onChange={e => { setName(e.target.value); setSaved(false); setError(""); }} />
+      </label>
+      <small>Press Enter to choose where the second line starts. Changes apply to the private map only.</small>
+      <button disabled={busy || invalid || !name.trim() || name.trim() === selected.name}>
+        {busy ? "Saving…" : "Save shul name"}
+      </button>
+      {saved && <span role="status">Shul name saved.</span>}
+      {(invalid || error) && <span role="alert">{invalid ? "Use one or two lines." : error}</span>}
+    </form>
+  </details>;
 }
 
 function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[]) {
@@ -150,12 +210,12 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[]) {
     for (const shul of items) {
       const belowPin = shul.position[0] === northernmost;
       const name = document.createElement("span");
-      name.dir = "rtl";
+      name.dir = "auto";
       name.lang = "he";
       name.textContent = shul.name;
       L.marker(shul.position, { icon, interactive: false, keyboard: false })
         .bindTooltip(name, {
-          className: "shul-label",
+          className: shul.name.includes("\n") ? "shul-label manual-break" : "shul-label",
           direction: belowPin ? "bottom" : "top",
           offset: [0, belowPin ? 6 : -6],
           permanent: true,

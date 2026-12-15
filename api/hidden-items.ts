@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readShuls } from "../server/shuls.js";
+import { readShuls, shulNamesPath } from "../server/shuls.js";
+import { db } from "../server/firestore.js";
 
 const COOKIE_NAME = "__Secure-eruv-hidden-items";
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -36,7 +37,8 @@ async function readPassword(request: IncomingMessage) {
   }
 }
 
-export function handleHiddenItems(request: IncomingMessage, response: ServerResponse, env: NodeJS.ProcessEnv) {
+export function handleHiddenItems(request: IncomingMessage, response: ServerResponse, env: NodeJS.ProcessEnv,
+  loadNames?: () => Promise<Record<string, string> | undefined>) {
   const send = (status: number, body: object) => {
     response.writeHead(status, {
       "Cache-Control": "private, no-store",
@@ -64,8 +66,13 @@ export function handleHiddenItems(request: IncomingMessage, response: ServerResp
     .update(String(expiresAt))
     .digest();
 
-  const sendShuls = (expiresAt: number, newSession = false) => {
-    const items = readShuls(env.SHUL_MAP_ITEMS);
+  const sendShuls = async (expiresAt: number, newSession = false) => {
+    let items;
+    try {
+      items = readShuls(env.SHUL_MAP_ITEMS, await loadNames?.());
+    } catch {
+      return send(503, { error: "Shul access is unavailable." });
+    }
     if (!items) return send(503, { error: "Shul access is unavailable." });
 
     if (newSession) {
@@ -105,5 +112,6 @@ export function handleHiddenItems(request: IncomingMessage, response: ServerResp
 }
 
 export default function handler(request: IncomingMessage, response: ServerResponse) {
-  return handleHiddenItems(request, response, process.env);
+  return handleHiddenItems(request, response, process.env, async () =>
+    (await db.doc(shulNamesPath).get()).get("names"));
 }

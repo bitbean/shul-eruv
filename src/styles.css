@@ -405,10 +405,36 @@ p {
 }
 
 .leaflet-tooltip.shul-label {
+  width: max-content;
+  max-width: calc(6em + 10px);
   padding: 2px 5px;
   font-size: var(--shul-label-font-size, 0.68rem);
   line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
 }
+
+.leaflet-tooltip.shul-label.manual-break {
+  max-width: none;
+  white-space: pre;
+}
+
+.shul-editor { min-width: 0; font-size: 13px; color: #344155; }
+.shul-editor summary { cursor: pointer; font-weight: 700; }
+.shul-editor form, .shul-editor label { display: grid; gap: 6px; min-width: 0; }
+.shul-editor form { margin-top: 8px; gap: 10px; }
+.shul-editor select, .shul-editor textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid #c9d6d1;
+  border-radius: 6px;
+  font: inherit;
+}
+.shul-editor small { font-size: 12px; }
+.shul-editor button:disabled { opacity: 0.55; cursor: not-allowed; }
+.shul-editor [role="alert"] { color: #a32d25; }
 
 .local-street-name span {
   position: absolute;
