@@ -42,6 +42,26 @@ test("public responses exclude access records and revision metadata", () => {
   assert.throws(()=> publicMap(undefined));
 });
 
+test("shuls require a current editor or admin role and stay out of the public map", async () => {
+  const {run, data} = setup();
+  const action = {action: "shuls"};
+  const items = [{name: "Test shul", position: [40, -74]}];
+  const original = process.env.SHUL_MAP_ITEMS;
+  try {
+    process.env.SHUL_MAP_ITEMS = JSON.stringify(items);
+    for (const actor of [editor, owner]) assert.deepEqual(await run(actor, action), {items});
+    assert.deepEqual(await run(editor, {action: "access"}), {email: editor, role: "editor"});
+    assert.equal(JSON.stringify(publicMap(data.get("maps/current"))).includes("Test shul"), false);
+    await run(owner, {action: "setRole", email: editor, role: null});
+    await assert.rejects(run(editor, action), {status: 403});
+    process.env.SHUL_MAP_ITEMS = JSON.stringify([{name: "Test shul", position: [91, 0]}]);
+    await assert.rejects(run(owner, action), {status: 503});
+  } finally {
+    if (original === undefined) delete process.env.SHUL_MAP_ITEMS;
+    else process.env.SHUL_MAP_ITEMS = original;
+  }
+});
+
 test("only admins can manage access, and removal takes effect on the next save", async () => {
   const {run}=setup();
   const action={action:"setRole",email:editor,role:null};

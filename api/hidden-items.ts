@@ -1,18 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { z } from "zod";
+import { readShuls } from "../server/shuls.js";
 
 const COOKIE_NAME = "__Secure-eruv-hidden-items";
 const SESSION_SECONDS = 12 * 60 * 60;
 const MAX_BODY_BYTES = 1024;
-
-const shulsSchema = z.array(z.object({
-  name: z.string().trim().min(1),
-  position: z.tuple([
-    z.number().min(-90).max(90),
-    z.number().min(-180).max(180),
-  ]),
-})).min(1);
 
 function parseJson(value: string): unknown {
   try {
@@ -73,14 +65,14 @@ export function handleHiddenItems(request: IncomingMessage, response: ServerResp
     .digest();
 
   const sendShuls = (expiresAt: number, newSession = false) => {
-    const items = shulsSchema.safeParse(parseJson(env.SHUL_MAP_ITEMS ?? ""));
-    if (!items.success) return send(503, { error: "Shul access is unavailable." });
+    const items = readShuls(env.SHUL_MAP_ITEMS);
+    if (!items) return send(503, { error: "Shul access is unavailable." });
 
     if (newSession) {
       const token = `${expiresAt}.${sign(expiresAt).toString("base64url")}`;
       response.setHeader("Set-Cookie", `${COOKIE_NAME}=${token}; Path=/api/hidden-items; Max-Age=${SESSION_SECONDS}; HttpOnly; Secure; SameSite=Strict`);
     }
-    return send(200, { items: items.data, expiresAt });
+    return send(200, { items, expiresAt });
   };
 
   if (request.method === "GET") {

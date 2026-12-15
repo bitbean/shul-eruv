@@ -49,7 +49,7 @@ import { addLabelResizeHandles } from "./labelResize";
 import { local, type PublishedMap, type Access } from "./publishing";
 import { Management } from "./Management";
 import { useDraft } from "./useDraft";
-import HiddenShuls from "./HiddenShuls";
+import HiddenShuls, { shulLink, ShulToggle } from "./HiddenShuls";
 
 const roads = roadData.roads as Road[];
 const defaultMarkerOffset: [number, number] = [0, -16];
@@ -1406,7 +1406,7 @@ function App({ initial, access, account }: {
           </a>
         </section>
 
-        {new URLSearchParams(window.location.search).get("show-hidden-items") === "true" && (
+        {shulLink && !access && (
           <HiddenShuls mapRef={mapRef} />
         )}
 
@@ -1448,6 +1448,7 @@ function App({ initial, access, account }: {
             <MapPinned size={17} aria-hidden="true" />
             Markers
           </button>
+          {access && <ShulToggle mapRef={mapRef} />}
         </section>
 
         <section className="legend-card" aria-label="Boundary legend">

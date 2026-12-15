@@ -1,6 +1,7 @@
 import type { Firestore } from "@google-cloud/firestore";
 import { z } from "zod";
 import { parseConfig } from "../src/configImport.js";
+import { readShuls } from "./shuls.js";
 
 export class MapError extends Error {
   status: number;
@@ -14,6 +15,7 @@ const version = z.number().int().positive();
 const email = z.string().trim().toLowerCase().max(254).email();
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("access") }),
+  z.object({ action: z.literal("shuls") }),
   z.object({ action: z.literal("users") }),
   z.object({ action: z.literal("setRole"), email, role: z.enum(["editor", "admin"]).nullable() }),
   z.object({ action: z.literal("history"), before: version.optional() }),
@@ -49,6 +51,11 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
     switch (cmd.action) {
       case "access":
         return { email: actor, role };
+      case "shuls": {
+        const items = readShuls(process.env.SHUL_MAP_ITEMS);
+        if (!items) throw new MapError(503, "Shul access is unavailable.");
+        return { items };
+      }
       case "users": {
         if (role !== "admin") throw new MapError(403, "Admin access required.");
         const list = await tx.get(users);

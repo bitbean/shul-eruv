@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent, type RefObject } from "react";
 import L from "leaflet";
+import { Landmark } from "lucide-react";
+import { request } from "./publishing";
 import type { LatLngTuple } from "./mapData";
 
 type Shul = { name: string; position: LatLngTuple };
@@ -33,10 +35,12 @@ async function requestAccess(password?: string, signal?: AbortSignal): Promise<A
   return { status: "locked", error: "Shul access is unavailable. Try again later." };
 }
 
+export const shulLink = new URLSearchParams(location.search).get("show-hidden-items") === "true";
+
 // Strip the password before waiting for the public map or Google sign-in.
 // Share the one-time exchange across React remounts until the cookie is set.
 function redeemLink() {
-  if (new URLSearchParams(location.search).get("show-hidden-items") !== "true") return;
+  if (!shulLink) return;
   const hash = new URLSearchParams(location.hash.slice(1));
   const password = hash.get("password");
   if (password === null) return;
@@ -60,39 +64,13 @@ export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
     return () => controller.abort();
   }, []);
 
+  useShulMarkers(mapRef, access.status === "unlocked" ? access.items : undefined);
+
   useEffect(() => {
-    const map = mapRef.current;
-    if (access.status !== "unlocked" || !map) return;
-
-    const icon = L.divIcon({
-      className: "shul-pin",
-      iconSize: [12, 12],
-      iconAnchor: [6, 6],
-    });
-    const layer = L.layerGroup().addTo(map);
-    const northernmost = Math.max(...access.items.map(shul => shul.position[0]));
-    for (const shul of access.items) {
-      const belowPin = shul.position[0] === northernmost;
-      const name = document.createElement("span");
-      name.dir = "rtl";
-      name.lang = "he";
-      name.textContent = shul.name;
-      L.marker(shul.position, { icon, interactive: false, keyboard: false })
-        .bindTooltip(name, {
-          className: "shul-label",
-          direction: belowPin ? "bottom" : "top",
-          offset: [0, belowPin ? 6 : -6],
-          permanent: true,
-        })
-        .addTo(layer);
-    }
-
+    if (access.status !== "unlocked") return;
     const timeout = window.setTimeout(() => setAccess({ status: "locked" }), access.expiresAt - Date.now());
-    return () => {
-      window.clearTimeout(timeout);
-      layer.remove();
-    };
-  }, [access, mapRef]);
+    return () => window.clearTimeout(timeout);
+  }, [access]);
 
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,4 +100,69 @@ export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
       )}
     </section>
   );
+}
+
+export function ShulToggle({ mapRef }: { mapRef: RefObject<L.Map> }) {
+  const [show, setShow] = useState(shulLink);
+  const [items, setItems] = useState<Shul[]>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!show) return;
+    let active = true;
+    request<{ items: Shul[] }>({ action: "shuls" }).then(result => {
+      if (active) setItems(result.items);
+    }).catch(() => {
+      if (!active) return;
+      setShow(false);
+      setError("Couldn’t load shul locations. Try again.");
+    });
+    return () => { active = false; };
+  }, [show]);
+
+  useShulMarkers(mapRef, items);
+
+  return <>
+    <button type="button" className="full-action" aria-pressed={show} onClick={() => {
+      setError("");
+      setItems(undefined);
+      setShow(!show);
+    }}>
+      <Landmark size={17} aria-hidden="true" />
+      {show ? (items ? "Hide shuls" : "Loading shuls…") : "Show shuls"}
+    </button>
+    {error && <span className="full-action" role="alert">{error}</span>}
+  </>;
+}
+
+function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[]) {
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!items || !map) return;
+
+    const icon = L.divIcon({
+      className: "shul-pin",
+      iconSize: [12, 12],
+      iconAnchor: [6, 6],
+    });
+    const layer = L.layerGroup().addTo(map);
+    const northernmost = Math.max(...items.map(shul => shul.position[0]));
+    for (const shul of items) {
+      const belowPin = shul.position[0] === northernmost;
+      const name = document.createElement("span");
+      name.dir = "rtl";
+      name.lang = "he";
+      name.textContent = shul.name;
+      L.marker(shul.position, { icon, interactive: false, keyboard: false })
+        .bindTooltip(name, {
+          className: "shul-label",
+          direction: belowPin ? "bottom" : "top",
+          offset: [0, belowPin ? 6 : -6],
+          permanent: true,
+        })
+        .addTo(layer);
+    }
+
+    return () => { layer.remove(); };
+  }, [items, mapRef]);
 }
