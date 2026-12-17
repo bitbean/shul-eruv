@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import L from "leaflet";
 import { Landmark } from "lucide-react";
 import { request } from "./publishing";
@@ -102,7 +102,7 @@ export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
   );
 }
 
-export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean) {
+export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean, onMapSelect?: () => void) {
   const [show, setShow] = useState(authorized && shulLink);
   const [items, setItems] = useState<Shul[]>();
   const [error, setError] = useState("");
@@ -120,8 +120,6 @@ export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean) {
     return () => { active = false; };
   }, [show]);
 
-  useShulMarkers(mapRef, items);
-
   if (!authorized) return null;
   return <>
     <button type="button" className="full-action" aria-pressed={show} onClick={() => {
@@ -133,13 +131,21 @@ export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean) {
       {show ? (items ? "Hide shuls" : "Loading shuls…") : "Show shuls"}
     </button>
     {error && <span className="full-action" role="alert">{error}</span>}
-    {items && <ShulEditor items={items} onSaved={(selected, name) => {
+    {onMapSelect && !!items?.length && <span>Click a shul name or pin on the map to rename it.</span>}
+    {items && items.length > 0 && <ShulEditor mapRef={mapRef} items={items} onMapSelect={onMapSelect} onSaved={(selected, name) => {
       setItems(current => current?.map(item => item === selected ? { ...item, name } : item));
     }} />}
   </>;
 }
 
-function ShulEditor({ items, onSaved }: { items: Shul[]; onSaved: (selected: Shul, name: string) => void }) {
+function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
+  mapRef: RefObject<L.Map>;
+  items: Shul[];
+  onMapSelect?: () => void;
+  onSaved: (selected: Shul, name: string) => void;
+}) {
+  const editor = useRef<HTMLDetailsElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const [index, setIndex] = useState(0);
   const [name, setName] = useState(items[0].name);
   const [busy, setBusy] = useState(false);
@@ -147,6 +153,24 @@ function ShulEditor({ items, onSaved }: { items: Shul[]; onSaved: (selected: Shu
   const [saved, setSaved] = useState(false);
   const selected = items[index];
   const invalid = name.trim().split("\n").length > 2;
+
+  function select(next: number) {
+    if (next === index) return;
+    setIndex(next);
+    setName(items[next].name);
+    setSaved(false);
+    setError("");
+  }
+
+  useShulMarkers(mapRef, items, onMapSelect && (next => {
+    if (busy || !editor.current) return;
+    onMapSelect();
+    select(next);
+    editor.current.open = true;
+    editor.current.scrollIntoView({ block: "nearest" });
+    input.current?.focus({ preventScroll: true });
+    requestAnimationFrame(() => input.current?.select());
+  }));
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -167,22 +191,16 @@ function ShulEditor({ items, onSaved }: { items: Shul[]; onSaved: (selected: Shu
     }
   }
 
-  return <details className="shul-editor full-action">
+  return <details ref={editor} className="shul-editor full-action">
     <summary>Edit shul</summary>
     <form onSubmit={save}>
       <label>Shul
-        <select dir="auto" value={index} disabled={busy} onChange={e => {
-          const next = Number(e.target.value);
-          setIndex(next);
-          setName(items[next].name);
-          setSaved(false);
-          setError("");
-        }}>
+        <select dir="auto" value={index} disabled={busy} onChange={e => select(Number(e.target.value))}>
           {items.map((item, i) => <option key={item.position.join(",")} value={i}>{item.name}</option>)}
         </select>
       </label>
       <label>Shul name
-        <textarea dir="auto" required rows={2} maxLength={120} value={name} disabled={busy}
+        <textarea ref={input} dir="auto" required rows={2} maxLength={120} value={name} disabled={busy}
           onChange={e => { setName(e.target.value); setSaved(false); setError(""); }} />
       </label>
       <small>Press Enter to choose where the second line starts. Changes apply to the private map only.</small>
@@ -195,7 +213,11 @@ function ShulEditor({ items, onSaved }: { items: Shul[]; onSaved: (selected: Shu
   </details>;
 }
 
-function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[]) {
+function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (index: number) => void) {
+  const interactive = !!onSelect;
+  const select = useRef(onSelect);
+  useEffect(() => { select.current = onSelect; }, [onSelect]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!items || !map) return;
@@ -207,22 +229,34 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[]) {
     });
     const layer = L.layerGroup().addTo(map);
     const northernmost = Math.max(...items.map(shul => shul.position[0]));
-    for (const shul of items) {
+    for (const [index, shul] of items.entries()) {
       const belowPin = shul.position[0] === northernmost;
       const name = document.createElement("span");
       name.dir = "auto";
       name.lang = "he";
       name.textContent = shul.name;
-      L.marker(shul.position, { icon, interactive: false, keyboard: false })
+      const marker = L.marker(shul.position, { icon, interactive, keyboard: interactive })
         .bindTooltip(name, {
           className: shul.name.includes("\n") ? "shul-label manual-break" : "shul-label",
           direction: belowPin ? "bottom" : "top",
           offset: [0, belowPin ? 6 : -6],
           permanent: true,
+          interactive,
         })
         .addTo(layer);
+      if (interactive) {
+        marker.getElement()?.setAttribute("aria-label", "Edit shul name: " + shul.name);
+        // Leaflet forwards interactive tooltip clicks to the bound marker.
+        marker.on("click", () => select.current?.(index));
+        marker.on("keydown", ({ originalEvent }) => {
+          if (originalEvent.key === "Enter" || originalEvent.key === " ") {
+            originalEvent.preventDefault();
+            select.current?.(index);
+          }
+        });
+      }
     }
 
     return () => { layer.remove(); };
-  }, [items, mapRef]);
+  }, [items, mapRef, interactive]);
 }

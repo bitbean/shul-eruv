@@ -420,6 +420,12 @@ p {
   white-space: pre;
 }
 
+.shul-label.leaflet-interactive:hover,
+.shul-pin.leaflet-interactive:is(:hover, :focus-visible) {
+  outline: 2px solid #693e84;
+  outline-offset: 1px;
+}
+
 .shul-editor { min-width: 0; font-size: 13px; color: #344155; }
 .shul-editor summary { cursor: pointer; font-weight: 700; }
 .shul-editor form, .shul-editor label { display: grid; gap: 6px; min-width: 0; }

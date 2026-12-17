@@ -9,7 +9,7 @@ Interactive eruv map for Jackson, NJ, built with React, TypeScript, Vite, and Le
 - **Print letter** opens a preview for 8.5 x 11 paper with adjustable map zoom.
 - **Sign in with Google to edit** checks your verified email against the map's user list. Visitors can view and print without signing in.
 - **Show shuls** lets signed-in editors and admins display private shul locations on the map and in print. Select **Hide shuls** to remove them.
-- **Show shuls → Edit shul** lets you select a shul and change its name. Long names wrap automatically. Press Enter to set the line break yourself. **Save shul name** updates the private layer for signed-in users and password-link viewers independently of **Save & Publish**.
+- In **Edit map**, choose **Show shuls** and click a shul's name or pin to rename it. You can also choose a shul from the **Edit shul** dropdown. Long names wrap automatically. Press Enter to set the line break yourself. **Save shul name** updates the private layer for signed-in users and password-link viewers independently of **Save & Publish**.
 - **Edit map → Manage users** lets admins add an email, change its role or remove access. The owner is protected. Adding an email grants access without sending an invitation.
 - **Save & Publish** updates the shared map. Visitors see the new version on their next page load. An older open tab cannot overwrite a newer version.
 - **Version history → Load draft** opens a past revision for review. Publishing it creates a new revision.

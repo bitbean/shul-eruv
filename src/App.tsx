@@ -178,7 +178,6 @@ function App({ initial, access, account }: {
   const [historyVersion, setHistoryVersion] = useState(0);
   const mapNodeRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const shulControls = useShulControls(mapRef, !!access);
   const overlayRef = useRef<L.FeatureGroup | null>(null);
   const tileLayersRef = useRef<L.TileLayer[]>([]);
   const [showBoundary, setShowBoundary] = useState(true);
@@ -258,6 +257,12 @@ function App({ initial, access, account }: {
     setSelectedMarkerId(id);
     markerControlsRef.current?.scrollIntoView({ block: "nearest" });
   }, []);
+
+  const selectShul = useCallback(() => {
+    setClickedBoundaryPoint(null);
+    setSelectedMarkerId("");
+  }, []);
+  const shulControls = useShulControls(mapRef, !!access, isEditing ? selectShul : undefined);
 
   useEffect(() => {
     if (!isEditing || !showMarkers) setSelectedMarkerId("");
