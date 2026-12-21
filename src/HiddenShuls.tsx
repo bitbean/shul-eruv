@@ -6,6 +6,11 @@ import type { LatLngTuple } from "./mapData";
 
 type Shul = { name: string; position: LatLngTuple };
 
+const luchos = `<svg viewBox="0 0 10 10" aria-hidden="true" fill="currentColor" stroke="white">
+  <path d="M.5 9.5V3a2.25 2.25 0 0 1 4.5 0v6.5Z M5 9.5V3a2.25 2.25 0 0 1 4.5 0v6.5Z"/>
+  <path d="M1.75 3.5h2m-2 2h2m-2 2h2 M6.25 3.5h2m-2 2h2m-2 2h2" stroke-width=".75"/>
+</svg>`;
+
 // Remove passwords from legacy links without redeeming them.
 const shulLink = new URLSearchParams(location.search).get("show-hidden-items") === "true";
 if (shulLink && location.hash) {
@@ -87,7 +92,7 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
     const map = mapRef.current;
     if (!map || !position) return;
     const pin = L.marker(position, {
-      icon: L.divIcon({className: "shul-pin new-shul-pin", iconSize: [18, 18]}),
+      icon: L.divIcon({ className: "shul-pin new-shul-pin", html: luchos, iconSize: [18, 18] }),
       draggable: !busy, title: "New shul", zIndexOffset: 1000,
     }).addTo(map);
     pin.on("dragend", () => setPosition(pinPosition(pin.getLatLng())));
@@ -195,6 +200,7 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (in
 
     const icon = L.divIcon({
       className: "shul-pin",
+      html: luchos,
       iconSize: [12, 12],
       iconAnchor: [6, 6],
     });
@@ -210,7 +216,7 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (in
         .bindTooltip(name, {
           className: shul.name.includes("\n") ? "shul-label manual-break" : "shul-label",
           direction: belowPin ? "bottom" : "top",
-          offset: [0, belowPin ? 6 : -6],
+          offset: [0, belowPin ? 5 : -5],
           permanent: true,
           interactive,
         })

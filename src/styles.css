@@ -181,14 +181,22 @@ p {
 
 .leaflet-container.placing-shul { cursor: crosshair; }
 .placing-shul .leaflet-pane .leaflet-interactive:not(.new-shul-pin) { pointer-events: none; }
-.shul-pin.new-shul-pin { background: #168158; outline: 2px solid #164d38; }
 
 .shul-pin {
-  border: 2px solid #ffffff;
-  border-radius: 50%;
-  background: #693e84;
-  box-shadow: 0 1px 4px rgba(20, 26, 33, 0.4);
+  display: grid;
+  place-items: center;
+  color: #693e84;
 }
+
+.shul-pin svg {
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(20, 26, 33, 0.4));
+}
+
+.shul-pin.new-shul-pin { color: #168158; }
+.new-shul-pin svg { width: 14px; height: 14px; }
 
 .advanced-card summary {
   display: flex;
@@ -382,13 +390,22 @@ p {
 
 .leaflet-tooltip.shul-label {
   width: max-content;
-  max-width: calc(6em + 10px);
-  padding: 2px 5px;
-  font-size: var(--shul-label-font-size, 0.68rem);
-  line-height: 1.2;
+  max-width: 7em;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--shul-label-font-size, 0.625rem);
+  line-height: 1.1;
+  -webkit-text-stroke: 2px white;
+  paint-order: stroke fill;
   white-space: normal;
   text-align: center;
   text-wrap: balance;
+}
+
+.leaflet-tooltip.shul-label::before {
+  content: none;
 }
 
 .leaflet-tooltip.shul-label.manual-break {
@@ -396,7 +413,11 @@ p {
   white-space: pre;
 }
 
-.shul-label.leaflet-interactive:hover,
+.shul-label.leaflet-interactive:hover {
+  color: #693e84;
+  text-decoration: underline;
+}
+
 .shul-pin.leaflet-interactive:is(:hover, :focus-visible) {
   outline: 2px solid #693e84;
   outline-offset: 1px;
