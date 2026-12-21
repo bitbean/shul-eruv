@@ -5,7 +5,8 @@ import { parseConfig } from "./configImport";
 import { eruvConfig, type EruvConfig } from "./mapData";
 
 export type Access = { email: string; role: "editor" | "admin" };
-export type PublishedMap = { version: number; config: EruvConfig };
+export type Publication = { version: number; dates?: { english: string; hebrew: string } };
+export type PublishedMap = Publication & { config: EruvConfig };
 export const local = import.meta.env.DEV;
 export const auth = getAuth(initializeApp(firebaseConfig));
 
@@ -33,6 +34,6 @@ export async function loadMap(): Promise<PublishedMap> {
   if (local) return { version: 0, config: eruvConfig };
   const response = await fetch("/api/map", { cache: "no-store", signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error("Could not load the published map.");
-  const { version, config } = await response.json();
-  return { version, config: parseConfig(JSON.stringify(config)) };
+  const { version, dates, config } = await response.json();
+  return { version, dates, config: parseConfig(JSON.stringify(config)) };
 }

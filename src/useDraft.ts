@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { request, type PublishedMap } from "./publishing";
+import { request, type Publication, type PublishedMap } from "./publishing";
 
 type Draft = { base: number; json: string; time: string; key: string };
 
 export function useDraft(initial: PublishedMap, email: string | undefined, json: string) {
   const prefix = "eruv:draft:" + email + ":";
   const [key] = useState(() => email ? prefix + crypto.randomUUID() : "");
-  const [version, setVersion] = useState(initial.version);
+  const [{version, dates}, setPublication] = useState<Publication>(initial);
   const [saved, setSaved] = useState(json);
   const [base, setBase] = useState(version);
   const [busy, setBusy] = useState(false);
@@ -50,13 +50,13 @@ export function useDraft(initial: PublishedMap, email: string | undefined, json:
     setBusy(true);
     setError("");
     try {
-      const result = await request<{version:number}>({ action:"publish", base, json });
-      setVersion(result.version);
+      const result = await request<Publication>({ action:"publish", base, json });
+      setPublication(result);
       setBase(result.version);
       setSaved(json);
     } catch(e) {
       setError(e instanceof Error ? e.message : "Save failed. Your draft is still open.");
     } finally { setBusy(false); }
   }
-  return { drafts, remove, dirty, busy, publish, error, warning, version, setBase, stale:base !== version };
+  return { drafts, remove, dirty, busy, publish, error, warning, version, dates, setBase, stale:base !== version };
 }

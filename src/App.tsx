@@ -1381,6 +1381,10 @@ function App({ initial, access, account }: {
     <>
       <main className={`app-shell${isEditMode && !isPrintPreview ? " editing" : ""}`}>
         <aside className="info-panel" aria-label="Brookwood eruv information">
+        {draft.dates && <div className="publication-date">
+          <span>Published {draft.dates.english} · </span>
+          <bdi dir="rtl" lang="he">{draft.dates.hebrew}</bdi>
+        </div>}
         <section className="brand-block">
           <div className="brand-kicker">
             <ShieldCheck size={18} aria-hidden="true" />

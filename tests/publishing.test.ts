@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Firestore } from "@google-cloud/firestore";
-import { execute, googleEmail, publicMap } from "../server/map.ts";
+import { publicationDates } from "../server/publicationDates.ts";
+import { currentMap, execute, googleEmail, publicMap } from "../server/map.ts";
 
 const json = JSON.stringify(JSON.parse(readFileSync(new URL("../src/eruvConfig.json", import.meta.url), "utf8")));
 const owner = "owner@example.org";
@@ -96,8 +97,34 @@ test("publishing validates data, preserves authorship and rejects stale edits", 
   const {run,data}=setup();
   await assert.rejects(run(editor,{...publish,json:"{}"}),{status:400});
   assert.equal(data.get("maps/current").version,1);
-  assert.deepEqual(await run(editor,publish),{version:2});
+  const result = await run(editor, {...publish, dates: {english: "fake", hebrew: "fake"}});
+  const dates = publicationDates(new Date(data.get("versions/2").publishedAt));
+  assert.deepEqual(result, {version:2, dates});
+  assert.deepEqual(data.get("maps/current").dates, dates);
+  assert.deepEqual(data.get("versions/2").dates, dates);
+  assert.deepEqual(publicMap(data.get("maps/current")), {version:2, config:JSON.parse(json), dates});
   await assert.rejects(run(owner,publish),{status:409});
   assert.equal(data.get("versions/2").author,editor);
   assert.deepEqual(await run(owner,{action:"version",version:2}),publicMap(data.get("maps/current")));
+});
+
+test("Jackson sunset changes the Hebrew date before local midnight, including at Rosh Hashanah", () => {
+  const dates = (time: string) => publicationDates(new Date(time));
+  assert.deepEqual(dates("2026-09-11T22:30Z"), {english: "September 11, 2026", hebrew: "כ״ט אלול תשפ״ו"});
+  assert.deepEqual(dates("2026-09-11T23:30Z"), {english: "September 11, 2026", hebrew: "א׳ תשרי תשפ״ז"});
+  assert.deepEqual(dates("2026-09-12T01:00Z"), dates("2026-09-11T23:30Z"));
+  assert.deepEqual(dates("2026-09-12T04:00Z"), {english: "September 12, 2026", hebrew: "א׳ תשרי תשפ״ז"});
+  assert.deepEqual(dates("2026-12-21T21:00Z"), {english: "December 21, 2026", hebrew: "י״א טבת תשפ״ז"});
+  assert.deepEqual(dates("2026-12-21T22:00Z"), {english: "December 21, 2026", hebrew: "י״ב טבת תשפ״ז"});
+});
+
+test("legacy map uses its own revision timestamp without exposing author or guessing today's date", async () => {
+  const revision = {version:1, json, author:owner, publishedAt:"2026-09-12T01:00:00Z"};
+  const db = {doc: (path:string) => ({get: async () => {
+    if (path === "maps/current") return {data: () => ({version:1,json})};
+    assert.equal(path, "versions/1");
+    return {get: (key: keyof typeof revision) => revision[key]};
+  }})} as unknown as Firestore;
+  assert.deepEqual(await currentMap(db), publicMap(revision));
+  assert.deepEqual(publicMap(revision).dates, {english: "September 11, 2026", hebrew: "א׳ תשרי תשפ״ז"});
 });

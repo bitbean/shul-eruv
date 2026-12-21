@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
+    "@hebcal/core": "^6.17.2",
     "@turf/line-slice": "^7.4.0",
     "@turf/nearest-point-on-line": "^7.4.0",
     "@vercel/oidc": "^6.0.0",

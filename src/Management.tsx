@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { request, type Access, type PublishedMap } from "./publishing";
+import { request, type Access, type Publication, type PublishedMap } from "./publishing";
 import type { EruvConfig } from "./mapData";
 
 type Member = Access & { owner: boolean };
-type Revision = { version: number; author: string; publishedAt: string };
+type Revision = Publication & { author: string; publishedAt: string };
 
 export function Management({ access, load, version }: {
   access: Access; load: (config: EruvConfig, label: string) => void; version: number;
@@ -73,7 +73,10 @@ export function Management({ access, load, version }: {
     <details key={version} onToggle={e => { if (e.currentTarget.open) revisions(); }}>
       <summary>Version history</summary>
       {history.map(v => <div className="management-row" key={v.version}>
-        <span><strong>v{v.version}</strong> · {new Date(v.publishedAt).toLocaleString()}<br/>{v.author}</span>
+        <span><strong>v{v.version}</strong> · {v.dates ? <>
+          {v.dates.english} · {new Date(v.publishedAt).toLocaleTimeString("en-US", {timeZone: "America/New_York"})}
+          <br/><bdi lang="he" dir="rtl">{v.dates.hebrew}</bdi>
+        </> : new Date(v.publishedAt).toLocaleString()}<br/>{v.author}</span>
         <button disabled={busy} onClick={() => restore(v.version)}>Load draft</button>
       </div>)}
       {more && <button disabled={busy} onClick={() => revisions(history[history.length-1].version)}>Older versions</button>}

@@ -1,5 +1,6 @@
 import type { Firestore } from "@google-cloud/firestore";
 import { z } from "zod";
+import { publicationDates } from "./publicationDates.js";
 import { parseConfig } from "../src/configImport.js";
 import { shulsSchema, shulName, shulNamesPath, shulPosition } from "./shuls.js";
 
@@ -33,9 +34,28 @@ export function googleEmail(token: {email?: string; email_verified?: boolean; fi
   return result.data;
 }
 
+function datesFor(data: FirebaseFirestore.DocumentData) {
+  if (typeof data.dates?.english === "string" && typeof data.dates?.hebrew === "string") {
+    return { english: data.dates.english as string, hebrew: data.dates.hebrew as string };
+  }
+  const instant = new Date(data.publishedAt);
+  return Number.isFinite(instant.getTime()) ? publicationDates(instant) : undefined;
+}
+
 export function publicMap(data?: FirebaseFirestore.DocumentData) {
   if (!data || !version.safeParse(data.version).success) throw new MapError(503, "Map unavailable.");
-  return { version: data.version as number, config: parseConfig(data.json) };
+  const dates = datesFor(data);
+  return { version: data.version as number, config: parseConfig(data.json), ...(dates && { dates }) };
+}
+
+export async function currentMap(db: Firestore) {
+  const map = publicMap((await db.doc("maps/current").get()).data());
+  // Older publications kept the timestamp only on the immutable revision.
+  if (!map.dates) {
+    const revision = await db.doc("versions/" + map.version).get();
+    map.dates = datesFor({ publishedAt: revision.get("publishedAt") });
+  }
+  return map;
 }
 
 export async function execute(db: Firestore, actor: string, input: unknown) {
@@ -98,10 +118,13 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
         return { updated: true };
       }
       case "history": {
-        let query = versions.orderBy("version", "desc").select("version", "author", "publishedAt");
+        let query = versions.orderBy("version", "desc").select("version", "author", "publishedAt", "dates");
         if (cmd.before) query = query.startAfter(cmd.before);
         const list = await tx.get(query.limit(20));
-        return { versions: list.docs.map(d => d.data()) };
+        return { versions: list.docs.map(d => {
+          const revision = d.data();
+          return { ...revision, dates: datesFor(revision) };
+        }) };
       }
       case "version":
         return publicMap((await tx.get(versions.doc(String(cmd.version)))).data());
@@ -118,10 +141,11 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
         }
         // Store JSON as text because Firestore does not support nested coordinate arrays.
         if (Buffer.byteLength(json) > 950_000) throw new MapError(413, "Map exceeds the 950 KB publishing limit.");
-        const next = { version: cmd.base + 1, json };
-        tx.create(versions.doc(String(next.version)), { ...next, author: actor, publishedAt: new Date().toISOString() });
+        const instant = new Date();
+        const next = { version: cmd.base + 1, json, dates: publicationDates(instant) };
+        tx.create(versions.doc(String(next.version)), { ...next, author: actor, publishedAt: instant.toISOString() });
         tx.set(current, next);
-        return { version: next.version };
+        return { version: next.version, dates: next.dates };
       }
     }
   });

@@ -699,6 +699,22 @@ body.print-prep .info-panel {
   background: transparent;
 }
 
+.publication-date {
+  font-size: 0.82rem;
+  color: #415669;
+}
+
+body.print-prep .publication-date {
+  position: absolute;
+  left: 0.14in;
+  top: 0.06in;
+  font-size: 10pt;
+  line-height: 1;
+  color: #181818;
+}
+
+body.print-prep .publication-date span { display: none; }
+
 body.print-prep .brand-block {
   position: absolute;
   top: 0.16in;
@@ -1296,6 +1312,17 @@ body.print-prep .notice-card li::before {
     overflow: visible;
     background: transparent;
   }
+
+  .publication-date {
+    position: absolute;
+    left: 0.14in;
+    top: 0.06in;
+    font-size: 10pt;
+    line-height: 1;
+    color: #181818;
+  }
+
+  .publication-date span { display: none; }
 
   .brand-block {
     position: absolute;

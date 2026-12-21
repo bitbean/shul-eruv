@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { db, projectId } from "../server/firestore.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
-import { execute, googleEmail, MapError, publicMap } from "../server/map.js";
+import { execute, googleEmail, MapError, currentMap } from "../server/map.js";
 
 const keys = createRemoteJWKSet(new URL(
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
@@ -46,7 +46,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.end(JSON.stringify(body));
   }
   try {
-    if (req.method === "GET") return send(200, publicMap((await db.doc("maps/current").get()).data()));
+    if (req.method === "GET") return send(200, await currentMap(db));
     if (req.method !== "POST") throw new MapError(405, "Use GET or POST.");
     const token = req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
     if (!token) throw new MapError(401, "Sign in to edit.");
