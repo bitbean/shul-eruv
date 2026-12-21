@@ -57,6 +57,8 @@ test("replacing a line preserves connected endpoints", () => {
 test("configuration round-trip preserves labels, styling, notes and extra metadata", () => {
   const c=JSON.parse(source);
   c.futureMetadata={revision:3};
+  c.notes=["Edited note עירוב"];
+  c.vaadMembers=["שם חדש"];
   c.boundaryMarkers[0].labelOffsetPx=[-18, 6];
   c.mapLabels.push({id:"new-box",label:"woods\nקרפף <test>",position:[40.12,-74.25],variant:"callout",widthPx:160,rotationDeg:15,color:"#aa4841",fontSizePt:8,fontWeight:600});
   assert.deepEqual(parseConfig(JSON.stringify(c)),c);
@@ -74,6 +76,9 @@ test("invalid imports fail before application state is changed", () => {
   const hostile=JSON.parse(source);
   hostile.mapLabels[0].color='red; background:url(test)';
   assert.throws(()=>parseConfig(JSON.stringify(hostile)),/Invalid configuration/);
+  const badStyle=JSON.parse(source);
+  badStyle.boundaryStyles.extra=null;
+  assert.throws(()=>parseConfig(JSON.stringify(badStyle)),/boundaryStyles.extra/);
   const badOffset=JSON.parse(source);
   badOffset.boundaryMarkers[0].labelOffsetPx=[12];
   assert.throws(()=>parseConfig(JSON.stringify(badOffset)),/labelOffsetPx/);

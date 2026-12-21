@@ -179,33 +179,9 @@ p {
   padding: 0;
 }
 
-.shul-access form {
-  display: grid;
-  gap: 8px;
-}
-
-.shul-access label {
-  font-weight: 800;
-}
-
-.shul-access input,
-.shul-access button {
-  min-height: 38px;
-  border: 1px solid #9daaa3;
-  border-radius: 8px;
-  padding: 6px 10px;
-  font: inherit;
-}
-
-.shul-access button {
-  background: #eaf5ee;
-  color: #174a31;
-  font-weight: 800;
-}
-
-.shul-access p[role="alert"] {
-  color: #8c2b5b;
-}
+.leaflet-container.placing-shul { cursor: crosshair; }
+.placing-shul .leaflet-pane .leaflet-interactive:not(.new-shul-pin) { pointer-events: none; }
+.shul-pin.new-shul-pin { background: #168158; outline: 2px solid #164d38; }
 
 .shul-pin {
   border: 2px solid #ffffff;
@@ -1264,7 +1240,7 @@ body.print-prep .notice-card li::before {
 
 @media print {
   body { --shul-label-font-size: 6.5pt; }
-  .shul-access { display: none; }
+  .json-editor { display: none !important; }
   .editor-controls,
   .print-preview-controls,
   .leaflet-editor-guides-pane,
@@ -1581,3 +1557,45 @@ body.print-prep .notice-card li::before {
   }
 
 }
+
+.json-editor {
+  width: min(860px, 94vw);
+  max-height: 90dvh;
+  padding: 18px;
+  border: 0;
+  border-radius: 12px;
+  color: #18202a;
+  box-shadow: 0 12px 36px #13292038;
+  font-size: 14px;
+}
+.json-editor[open] { display: flex; flex-direction: column; gap: 14px; }
+.json-editor::backdrop { background: #11203180; }
+.json-editor header, .json-editor footer, .json-list > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.json-editor header, .json-editor footer { flex-wrap: wrap; justify-content: space-between; }
+.json-editor h2, .json-editor p { margin: 0; }
+.json-editor h2 { font-size: 19px; }
+.json-editor footer span { margin-right: auto; color: #415669; }
+.json-editor [role="alert"] { color: #a32d25; overflow-wrap: anywhere; }
+.json-editor textarea, .json-editor select, .json-editor button {
+  font: inherit;
+  border: 1px solid #bccbc5;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.json-editor textarea { width: 100%; min-width: 0; resize: vertical; }
+.json-editor > textarea {
+  height: 62dvh;
+  min-height: 120px;
+  resize: none;
+  font: 14px/1.55 ui-monospace, monospace;
+  background: #f7faf8;
+}
+.json-editor button { display: inline-flex; gap: 5px; align-items: center; font-weight: 650; }
+.json-editor button:not(.primary-action) { color: #263244; background: #fff; }
+.json-editor button:disabled { opacity: 0.5; cursor: not-allowed; }
+.json-list { overflow: auto; padding: 3px; }
+.json-list > div { margin-bottom: 10px; }

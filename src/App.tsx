@@ -10,6 +10,7 @@ import PathDrag from "leaflet-path-drag";
 import "leaflet/dist/leaflet.css";
 import {
   AlertTriangle,
+  Braces,
   Check,
   Copy,
   Download,
@@ -47,9 +48,10 @@ import { parseConfig } from "./configImport";
 import { lockMapInteractions } from "./mapDragLock";
 import { addLabelResizeHandles } from "./labelResize";
 import { local, type PublishedMap, type Access } from "./publishing";
+import { JsonEditor } from "./JsonEditor";
 import { Management } from "./Management";
 import { useDraft } from "./useDraft";
-import HiddenShuls, { shulLink, useShulControls } from "./HiddenShuls";
+import { useShulControls } from "./HiddenShuls";
 
 const roads = roadData.roads as Road[];
 const defaultMarkerOffset: [number, number] = [0, -16];
@@ -171,6 +173,7 @@ function App({ initial, access, account }: {
   const [editorStatus, setEditorStatus] = useState("");
   const [editableMapShapes, setEditableMapShapes] = useState(() => structuredClone(mapShapes));
   const [selectedShapeId, setSelectedShapeId] = useState("");
+  const [jsonEditor, setJsonEditor] = useState<"notes" | "vaadMembers" | "all" | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<EditSnapshot[]>([]);
   const historyIndex = useRef(-1);
@@ -262,7 +265,7 @@ function App({ initial, access, account }: {
     setClickedBoundaryPoint(null);
     setSelectedMarkerId("");
   }, []);
-  const shulControls = useShulControls(mapRef, !!access, isEditing ? selectShul : undefined);
+  const shulControls = useShulControls(mapRef, access?.role === "admin", isEditing ? selectShul : undefined);
 
   useEffect(() => {
     if (!isEditing || !showMarkers) setSelectedMarkerId("");
@@ -297,7 +300,7 @@ function App({ initial, access, account }: {
       if (!step || event.defaultPrevented || event.isComposing || event.altKey ||
           event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.target instanceof Element &&
-          event.target.closest("input, textarea, select, [contenteditable]")) return;
+          event.target.closest("input, textarea, select, dialog, [contenteditable]")) return;
       event.preventDefault();
       event.stopPropagation();
       moveMarkerLabel(selectedMarker.id, ...step);
@@ -1109,26 +1112,8 @@ function App({ initial, access, account }: {
           defaultZoomPercent: printZoomPercent,
         },
       },
-      boundarySegments: editableBoundarySegments.map((segment) => ({
-        ...segment,
-        points: segment.points.map((point) => [
-          roundCoordinate(point[0]),
-          roundCoordinate(point[1]),
-        ]),
-      })),
-      mapLabels: editableMapLabels.map((label) => ({
-        ...label,
-        ...(typeof label.fontSizePt === "number"
-          ? { fontSizePt: roundFontSize(label.fontSizePt) }
-          : {}),
-        ...(typeof label.fontWeight === "number"
-          ? { fontWeight: Math.round(label.fontWeight) }
-          : {}),
-        position: [
-          roundCoordinate(label.position[0]),
-          roundCoordinate(label.position[1]),
-        ],
-      })),
+      boundarySegments: editableBoundarySegments,
+      mapLabels: editableMapLabels,
     }),
     [config, editableMapShapes, editableBoundarySegments, editableMapLabels, printZoomPercent],
   );
@@ -1345,6 +1330,10 @@ function App({ initial, access, account }: {
 
   function loadDraft(next: EruvConfig, message: string, base = draft.version) {
     draft.setBase(base);
+    applyConfig(next, message);
+  }
+
+  function applyConfig(next: EruvConfig, message: string) {
     setClickedBoundaryPoint(null);
     setSelectedMarkerId("");
     setSelectedBoundaryPointIndex(0);
@@ -1412,15 +1401,11 @@ function App({ initial, access, account }: {
           </a>
         </section>
 
-        {shulLink && !access && (
-          <HiddenShuls mapRef={mapRef} />
-        )}
-
         <section className="vaad-card" aria-label="Vaad ha-eruv">
           <h2>{config.vaadTitle}</h2>
           <ul>
-            {config.vaadMembers.map((member) => (
-              <li key={member}>{member}</li>
+            {config.vaadMembers.map((member, index) => (
+              <li key={index}>{member}</li>
             ))}
           </ul>
         </section>
@@ -1503,8 +1488,8 @@ function App({ initial, access, account }: {
             Boundary Notes
           </div>
           <ul>
-            {config.notes.map((note) => (
-              <li key={note}>{note}</li>
+            {config.notes.map((note, index) => (
+              <li key={index}>{note}</li>
             ))}
           </ul>
         </section>
@@ -1603,6 +1588,13 @@ function App({ initial, access, account }: {
             <button type="button" onClick={addTextBox}><Plus size={15}/> Text box</button>
             <button type="button" onClick={addAreaBox}><Square size={15}/> Area box</button>
             <button type="button" onClick={addLine}><Route size={15}/> Line</button>
+          </div>
+          <div className="editor-files">
+            <button type="button" onClick={() => setJsonEditor("notes")}><Pencil size={15}/> Edit notes</button>
+            <button type="button" onClick={() => setJsonEditor("vaadMembers")}><Pencil size={15}/> Edit names</button>
+          </div>
+          <div className="editor-files">
+            <button type="button" onClick={() => setJsonEditor("all")}><Braces size={15}/> Advanced JSON</button>
           </div>
           <div className="editor-files">
             <button type="button" onClick={downloadJson}><Download size={15}/> Export JSON</button>
@@ -1885,6 +1877,18 @@ function App({ initial, access, account }: {
           </div>}
         </aside>
       ) : null}
+      {isEditing && jsonEditor && <JsonEditor json={draftJson} local={local} field={jsonEditor}
+        onCancel={() => setJsonEditor(null)}
+        onSave={next => {
+          const message = local ? "Changes applied." : "Draft updated. Review the map before publishing.";
+          if (jsonEditor === "all") applyConfig(next, message);
+          else {
+            setLoadedConfig(current => ({ ...current, [jsonEditor]: next[jsonEditor] }));
+            markJsonDirty();
+            setEditorStatus(message);
+          }
+          setJsonEditor(null);
+        }}/>}
     </>
   );
 }

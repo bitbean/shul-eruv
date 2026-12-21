@@ -1,7 +1,7 @@
 import type { Firestore } from "@google-cloud/firestore";
 import { z } from "zod";
 import { parseConfig } from "../src/configImport.js";
-import { readShuls, shulName, shulNamesPath, shulPosition } from "./shuls.js";
+import { shulsSchema, shulName, shulNamesPath, shulPosition } from "./shuls.js";
 
 export class MapError extends Error {
   status: number;
@@ -16,6 +16,7 @@ const email = z.string().trim().toLowerCase().max(254).email();
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("access") }),
   z.object({ action: z.literal("shuls") }),
+  z.object({ action: z.literal("addShul"), position: shulPosition, name: shulName }),
   z.object({ action: z.literal("renameShul"), position: shulPosition, previous: z.string(), name: shulName }),
   z.object({ action: z.literal("users") }),
   z.object({ action: z.literal("setRole"), email, role: z.enum(["editor", "admin"]).nullable() }),
@@ -53,18 +54,30 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
       case "access":
         return { email: actor, role };
       case "shuls":
+      case "addShul":
       case "renameShul": {
+        if (role !== "admin") throw new MapError(403, "Admin access required.");
         const ref = db.doc(shulNamesPath);
-        const names = (await tx.get(ref)).get("names") ?? {};
-        const items = readShuls(process.env.SHUL_MAP_ITEMS, names);
-        if (!items) throw new MapError(503, "Shul access is unavailable.");
+        const stored = shulsSchema.safeParse((await tx.get(ref)).get("items"));
+        if (!stored.success) throw new MapError(503, "Shul access is unavailable.");
+        const items = stored.data;
+        if (cmd.action === "addShul") {
+          const key = cmd.position.join(",");
+          if (items.some(item => item.position.join(",") === key)) {
+            throw new MapError(409, "There is already a shul at that pin. Choose another location.");
+          }
+          const item = { position: cmd.position, name: cmd.name };
+          tx.set(ref, { items: [...items, item] });
+          return { item };
+        }
         if (cmd.action === "renameShul") {
           const key = cmd.position.join(",");
           const item = items.find(shul => shul.position.join(",") === key);
           if (!item || item.name !== cmd.previous) {
             throw new MapError(409, "This shul changed. Hide and show shuls again to refresh.");
           }
-          tx.set(ref, { names: { ...names, [key]: cmd.name } });
+          item.name = cmd.name;
+          tx.set(ref, { items });
           return { name: cmd.name };
         }
         return { items };

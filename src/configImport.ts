@@ -24,7 +24,7 @@ const schema = z.object({
       maxZoomPercent: z.number().min(25).max(300), stepPercent: z.number().min(0.1).max(25),
     }).passthrough().refine(p => p.minZoomPercent <= p.defaultZoomPercent && p.defaultZoomPercent <= p.maxZoomPercent),
   }).passthrough(),
-  boundaryStyles: z.object({ notIncluded: style, innerSidewalk: style, innerSidewalkStreet: style, fullStreet: style }).passthrough(),
+  boundaryStyles: z.object({ notIncluded: style, innerSidewalk: style, innerSidewalkStreet: style, fullStreet: style }).catchall(style),
   markerColors: z.object({ start: color, stop: color, reference: color }).passthrough(),
   boundarySegments: z.array(z.object({
     id, label: text, kind, points: z.array(point).min(2).max(10000), note: text,
@@ -45,7 +45,12 @@ const schema = z.object({
 export function parseConfig(json: string): EruvConfig {
   if (json.length > 2 * 1024 * 1024) throw new Error("JSON must be smaller than 2 MB.");
   let value: unknown;
-  try { value = JSON.parse(json); } catch { throw new Error("This file is not valid JSON."); }
+  try {
+    value = JSON.parse(json);
+  } catch (error) {
+    const location = error instanceof Error && error.message.match(/line \d+ column \d+|position \d+/gi)?.pop();
+    throw new Error(location ? `Enter valid JSON. Check ${location}.` : "Enter valid JSON. Check quotes, commas and brackets.");
+  }
   const result = schema.safeParse(value);
   if (!result.success) {
     const issue = result.error.issues[0];

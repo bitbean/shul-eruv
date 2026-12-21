@@ -1,11 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Readable } from "node:stream";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Firestore } from "@google-cloud/firestore";
 import { execute, googleEmail, publicMap } from "../server/map.ts";
-import { handleHiddenItems } from "../api/hidden-items.ts";
 
 const json = JSON.stringify(JSON.parse(readFileSync(new URL("../src/eruvConfig.json", import.meta.url), "utf8")));
 const owner = "owner@example.org";
@@ -45,68 +42,42 @@ test("public responses exclude access records and revision metadata", () => {
   assert.throws(()=> publicMap(undefined));
 });
 
-test("shuls require a current editor or admin role and stay out of the public map", async () => {
+test("only admins can view, add or rename private shuls", async () => {
   const {run, data} = setup();
-  const action = {action: "shuls"};
-  const items = [{name: "Test shul", position: [40, -74]}];
-  const original = process.env.SHUL_MAP_ITEMS;
-  try {
-    process.env.SHUL_MAP_ITEMS = JSON.stringify(items);
-    for (const actor of [editor, owner]) assert.deepEqual(await run(actor, action), {items});
-    assert.deepEqual(await run(editor, {action: "access"}), {email: editor, role: "editor"});
-    assert.equal(JSON.stringify(publicMap(data.get("maps/current"))).includes("Test shul"), false);
-    await run(owner, {action: "setRole", email: editor, role: null});
-    await assert.rejects(run(editor, action), {status: 403});
-    process.env.SHUL_MAP_ITEMS = JSON.stringify([{name: "Test shul", position: [91, 0]}]);
-    await assert.rejects(run(owner, action), {status: 503});
-  } finally {
-    if (original === undefined) delete process.env.SHUL_MAP_ITEMS;
-    else process.env.SHUL_MAP_ITEMS = original;
-  }
-});
-
-test("shul names save privately, reject stale edits and reach password viewers", async t => {
-  const {run, data} = setup();
-  const original = process.env.SHUL_MAP_ITEMS;
-  t.after(() => {
-    if (original === undefined) delete process.env.SHUL_MAP_ITEMS;
-    else process.env.SHUL_MAP_ITEMS = original;
-  });
   const first = {name: "First", position: [40, -74]};
-  const second = {name: "Second", position: [40.1, -74]};
-  process.env.SHUL_MAP_ITEMS = JSON.stringify([first, second]);
+  const item = {name: "New shul", position: [40.15, -74.1]};
+  data.set("private/shulNames", {items: [first]});
+  const read = {action: "shuls"};
+  const add = {action: "addShul", ...item};
   const name = "בית מדרש\nלדוגמה";
-  const edit = {action: "renameShul", previous: first.name, position: first.position, name};
-  await assert.rejects(run("visitor@example.org", edit), {status: 403});
-  for (const invalid of ["  ", "a\nb\nc", "a".repeat(121)]) {
-    await assert.rejects(run(editor, {...edit, name: invalid}), {status: 400});
+  const edit = {action: "renameShul", previous: item.name, position: item.position, name};
+  for (const actor of [editor, "visitor@example.org"]) {
+    for (const command of [read, add, edit]) await assert.rejects(run(actor, command), {status: 403});
   }
-  await assert.rejects(run(editor, {...edit, position: [0, 0]}), {status: 409});
-  assert.deepEqual(await run(editor, edit), {name});
+  assert.deepEqual(await run(owner, read), {items: [first]});
+  for (const command of [add, edit]) {
+    await assert.rejects(run(owner, {...command, position: [95, -74]}), {status: 400});
+    for (const invalid of ["  ", "a\nb\nc", "a".repeat(121)]) {
+      await assert.rejects(run(owner, {...command, name: invalid}), {status: 400});
+    }
+  }
+  await assert.rejects(run(owner, edit), {status: 409});
+  assert.deepEqual(await run(owner, add), {item});
+  await assert.rejects(run(owner, add), {status: 409});
+  assert.deepEqual(await run(owner, edit), {name});
   await assert.rejects(run(owner, {...edit, name: "Stale edit"}), {status: 409});
-  process.env.SHUL_MAP_ITEMS = JSON.stringify([second, first]);
-  const items = [second, {...first, name}];
-  assert.deepEqual(await run(owner, {action: "shuls"}), {items});
+  assert.deepEqual(await run(owner, read), {items: [first, {...item, name}]});
   assert.deepEqual(data.get("maps/current"), {version: 1, json});
   assert.equal(data.has("versions/2"), false);
+  assert.equal(JSON.stringify(publicMap(data.get("maps/current"))).includes(name), false);
+});
 
-  const env = {SHUL_MAP_ITEMS: process.env.SHUL_MAP_ITEMS, SHUL_MAP_PASSWORD: "x".repeat(20), SHUL_MAP_SESSION_KEY: "y".repeat(32)};
-  let reads = 0;
-  async function unlock(password: string) {
-    const req = Object.assign(Readable.from([Buffer.from(JSON.stringify({password}))]), {
-      method: "POST", headers: {"content-type": "application/json"},
-    }) as IncomingMessage;
-    let body;
-    const res = {writeHead() {}, setHeader() {}, end(value: string) { body = JSON.parse(value).items; }} as unknown as ServerResponse;
-    await handleHiddenItems(req, res, env, async () => {
-      reads++;
-      return data.get("private/shulNames").names;
-    });
-    return body;
-  }
-  assert.equal(await unlock("wrong"), undefined);
-  assert.equal(reads, 0);
-  assert.deepEqual(await unlock(env.SHUL_MAP_PASSWORD), items);
+test("missing or invalid private data cannot be overwritten by adding a shul", async () => {
+  const {run, data} = setup();
+  const add = {action:"addShul", name:"Test", position:[40, -74]};
+  await assert.rejects(run(owner, add), {status:503});
+  data.set("private/shulNames", {items: [{name:"Test", position:[91, -74]}]});
+  await assert.rejects(run(owner, add), {status:503});
 });
 
 test("only admins can manage access, and removal takes effect on the next save", async () => {

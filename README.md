@@ -8,8 +8,9 @@ Interactive eruv map for Jackson, NJ, built with React, TypeScript, Vite, and Le
 
 - **Print letter** opens a preview for 8.5 x 11 paper with adjustable map zoom.
 - **Sign in with Google to edit** checks your verified email against the map's user list. Visitors can view and print without signing in.
-- **Show shuls** lets signed-in editors and admins display private shul locations on the map and in print. Select **Hide shuls** to remove them.
-- In **Edit map**, choose **Show shuls** and click a shul's name or pin to rename it. You can also choose a shul from the **Edit shul** dropdown. Long names wrap automatically. Press Enter to set the line break yourself. **Save shul name** updates the private layer for signed-in users and password-link viewers independently of **Save & Publish**.
+- In **Edit map**, use **Edit notes** for the boundary notes or **Edit names** for the Vaad list on the right of the printed map. Add, edit or remove entries, then choose **Save to draft** and check the print preview.
+- **Advanced JSON** opens the full current public draft. Use **Jump to field** to find a section. Invalid JSON or invalid map settings stay in the editor for correction. Use **Undo** to revert a draft change and **Save & Publish** to make it public.
+- Only admins can **Show shuls** on the map and in print. In **Edit map → Show shuls → Add shul**, enter a name, click the map and drag the green pin to adjust it. **Save shul** saves the private pin immediately. To rename a shul, select its pin or label, or use **Edit shul**, then choose **Save shul name**. Press Enter for a manual line break.
 - **Edit map → Manage users** lets admins add an email, change its role or remove access. The owner is protected. Adding an email grants access without sending an invitation.
 - **Save & Publish** updates the shared map. Visitors see the new version on their next page load. An older open tab cannot overwrite a newer version.
 - **Version history → Load draft** opens a past revision for review. Publishing it creates a new revision.
@@ -39,7 +40,7 @@ Firebase Auth uses Google with the public app configuration in `src/firebase-web
 
 The live map is stored in `maps/current`. Each publish creates an immutable copy in `versions/{version}` with an author and timestamp. User roles live in `users/{lowercase email}`. Redeployment does not seed or overwrite any records.
 
-Private shuls come from the server's `SHUL_MAP_ITEMS` setting through a role-checked request or the existing password-protected link. Firestore stores name overrides in `private/shulNames`, keyed by each pin's coordinates. Changing a pin's coordinates in the server configuration resets its displayed name to the configured default. Private names stay out of published map data and JSON exports.
+Private shuls are stored as an array of names and positions in the Firestore document `private/shulNames` under `items`. The API checks the admin role for every read and write. Private changes save separately from public versions, drafts and JSON exports. Legacy password links no longer grant access.
 
 For a new domain, update Firebase Auth authorized domains. For a new project or team, also update the provider in `api/map.ts` and the Google Cloud workload identity binding. Deploy changed rules with `firebase deploy --only firestore:rules --project brookwood-eruv-map`.
 

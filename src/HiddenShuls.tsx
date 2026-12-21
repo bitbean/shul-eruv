@@ -1,105 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import L from "leaflet";
-import { Landmark } from "lucide-react";
+import { Landmark, Plus } from "lucide-react";
 import { request } from "./publishing";
 import type { LatLngTuple } from "./mapData";
 
 type Shul = { name: string; position: LatLngTuple };
-type Access =
-  | { status: "loading" }
-  | { status: "locked"; error?: string }
-  | { status: "unlocked"; items: Shul[]; expiresAt: number };
 
-async function requestAccess(password?: string, signal?: AbortSignal): Promise<Access> {
-  try {
-    const response = await fetch("/api/hidden-items", {
-      cache: "no-store",
-      signal,
-      ...(password !== undefined && {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      }),
-    });
-
-    if (response.ok) {
-      const { items, expiresAt }: { items: Shul[]; expiresAt: number } = await response.json();
-      return { status: "unlocked", items, expiresAt };
-    }
-    if (response.status === 401) {
-      return { status: "locked", error: password !== undefined ? "Incorrect password." : undefined };
-    }
-  } catch {
-    // A network error or an unavailable server leaves the layer locked.
-  }
-  return { status: "locked", error: "Shul access is unavailable. Try again later." };
-}
-
-export const shulLink = new URLSearchParams(location.search).get("show-hidden-items") === "true";
-
-// Strip the password before waiting for the public map or Google sign-in.
-// Share the one-time exchange across React remounts until the cookie is set.
-function redeemLink() {
-  if (!shulLink) return;
+// Remove passwords from legacy links without redeeming them.
+const shulLink = new URLSearchParams(location.search).get("show-hidden-items") === "true";
+if (shulLink && location.hash) {
   const hash = new URLSearchParams(location.hash.slice(1));
-  const password = hash.get("password");
-  if (password === null) return;
   hash.delete("password");
   history.replaceState(history.state, "", location.pathname + location.search + (hash.size ? "#" + hash : ""));
-  return requestAccess(password);
-}
-
-let linkAccess = redeemLink();
-
-export default function HiddenShuls({ mapRef }: { mapRef: RefObject<L.Map> }) {
-  const [access, setAccess] = useState<Access>({ status: "loading" });
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void (linkAccess ?? requestAccess(undefined, controller.signal)).then((nextAccess) => {
-      linkAccess = undefined;
-      if (!controller.signal.aborted) setAccess(nextAccess);
-    });
-    return () => controller.abort();
-  }, []);
-
-  useShulMarkers(mapRef, access.status === "unlocked" ? access.items : undefined);
-
-  useEffect(() => {
-    if (access.status !== "unlocked") return;
-    const timeout = window.setTimeout(() => setAccess({ status: "locked" }), access.expiresAt - Date.now());
-    return () => window.clearTimeout(timeout);
-  }, [access]);
-
-  async function unlock(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const password = new FormData(form).get("password");
-    if (typeof password !== "string" || submitting) return;
-    setSubmitting(true);
-    const nextAccess = await requestAccess(password);
-    form.reset();
-    setAccess(nextAccess);
-    setSubmitting(false);
-  }
-
-  if (access.status === "unlocked") return null;
-
-  return (
-    <section className="layer-card shul-access" aria-label="Shul locations">
-      {access.status === "loading" ? (
-        <p role="status">Checking shul access…</p>
-      ) : (
-        <form method="post" onSubmit={unlock}>
-          <label htmlFor="shul-password">Password for shul locations</label>
-          <input id="shul-password" name="password" type="password" autoComplete="current-password" maxLength={128} required />
-          <button type="submit" disabled={submitting}>{submitting ? "Unlocking…" : "Show shuls"}</button>
-          {access.error && <p role="alert">{access.error}</p>}
-        </form>
-      )}
-    </section>
-  );
 }
 
 export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean, onMapSelect?: () => void) {
@@ -108,7 +20,7 @@ export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean, o
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!show) return;
+    if (!authorized || !show) return;
     let active = true;
     request<{ items: Shul[] }>({ action: "shuls" }).then(result => {
       if (active) setItems(result.items);
@@ -118,7 +30,7 @@ export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean, o
       setError("Couldn’t load shul locations. Try again.");
     });
     return () => { active = false; };
-  }, [show]);
+  }, [authorized, show]);
 
   if (!authorized) return null;
   return <>
@@ -132,27 +44,68 @@ export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean, o
     </button>
     {error && <span className="full-action" role="alert">{error}</span>}
     {onMapSelect && !!items?.length && <span>Click a shul name or pin on the map to rename it.</span>}
-    {items && items.length > 0 && <ShulEditor mapRef={mapRef} items={items} onMapSelect={onMapSelect} onSaved={(selected, name) => {
-      setItems(current => current?.map(item => item === selected ? { ...item, name } : item));
-    }} />}
+    {items && <ShulEditor mapRef={mapRef} items={items} onMapSelect={onMapSelect} onSaved={setItems} />}
   </>;
+}
+
+function pinPosition({lat, lng}: L.LatLng): LatLngTuple {
+  return [Number(lat.toFixed(7)), Number(lng.toFixed(7))];
 }
 
 function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
   mapRef: RefObject<L.Map>;
   items: Shul[];
   onMapSelect?: () => void;
-  onSaved: (selected: Shul, name: string) => void;
+  onSaved: (items: Shul[]) => void;
 }) {
   const editor = useRef<HTMLDetailsElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [index, setIndex] = useState(0);
-  const [name, setName] = useState(items[0].name);
+  const [name, setName] = useState(items[0]?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [position, setPosition] = useState<LatLngTuple>();
   const selected = items[index];
   const invalid = name.trim().split("\n").length > 2;
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!adding || !map || busy) return;
+    const container = map.getContainer();
+    container.classList.add("placing-shul");
+    const click = (event: L.LeafletMouseEvent) => setPosition(pinPosition(event.latlng));
+    map.on("click", click);
+    return () => {
+      container.classList.remove("placing-shul");
+      map.off("click", click);
+    };
+  }, [adding, mapRef, busy]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !position) return;
+    const pin = L.marker(position, {
+      icon: L.divIcon({className: "shul-pin new-shul-pin", iconSize: [18, 18]}),
+      draggable: !busy, title: "New shul", zIndexOffset: 1000,
+    }).addTo(map);
+    pin.on("dragend", () => setPosition(pinPosition(pin.getLatLng())));
+    return () => { pin.remove(); };
+  }, [position, mapRef, busy]);
+
+  function toggleAdd(next: boolean) {
+    setAdding(next);
+    setPosition(undefined);
+    setSaved(false);
+    setError("");
+    setName(next ? "" : selected?.name ?? "");
+    if (next && editor.current) {
+      onMapSelect?.();
+      editor.current.open = true;
+      input.current?.focus();
+    }
+  }
 
   function select(next: number) {
     if (next === index) return;
@@ -162,7 +115,7 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
     setError("");
   }
 
-  useShulMarkers(mapRef, items, onMapSelect && (next => {
+  useShulMarkers(mapRef, items, adding ? undefined : onMapSelect && (next => {
     if (busy || !editor.current) return;
     onMapSelect();
     select(next);
@@ -174,43 +127,61 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || invalid || !name.trim()) return;
+    if (busy || invalid || !name.trim() || (adding && !position)) return;
     setBusy(true);
     setError("");
     try {
-      const result = await request<{ name: string }>({
-        action: "renameShul", position: selected.position, previous: selected.name, name,
-      });
-      onSaved(selected, result.name);
-      setName(result.name);
+      if (adding) {
+        const { item } = await request<{ item: Shul }>({ action: "addShul", position, name });
+        onSaved([...items, item]);
+        setIndex(items.length);
+        setName(item.name);
+        setAdding(false);
+        setPosition(undefined);
+      } else {
+        const result = await request<{ name: string }>({
+          action: "renameShul", position: selected.position, previous: selected.name, name,
+        });
+        onSaved(items.map(item => item === selected ? { ...item, name: result.name } : item));
+        setName(result.name);
+      }
       setSaved(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn’t save the shul name.");
+      setError(e instanceof Error ? e.message : "Couldn’t save the shul.");
     } finally {
       setBusy(false);
     }
   }
 
-  return <details ref={editor} className="shul-editor full-action">
-    <summary>Edit shul</summary>
-    <form onSubmit={save}>
-      <label>Shul
-        <select dir="auto" value={index} disabled={busy} onChange={e => select(Number(e.target.value))}>
-          {items.map((item, i) => <option key={item.position.join(",")} value={i}>{item.name}</option>)}
-        </select>
-      </label>
-      <label>Shul name
-        <textarea ref={input} dir="auto" required rows={2} maxLength={120} value={name} disabled={busy}
-          onChange={e => { setName(e.target.value); setSaved(false); setError(""); }} />
-      </label>
-      <small>Press Enter to choose where the second line starts. Changes apply to the private map only.</small>
-      <button disabled={busy || invalid || !name.trim() || name.trim() === selected.name}>
-        {busy ? "Saving…" : "Save shul name"}
-      </button>
-      {saved && <span role="status">Shul name saved.</span>}
-      {(invalid || error) && <span role="alert">{invalid ? "Use one or two lines." : error}</span>}
-    </form>
-  </details>;
+  return <>
+    {onMapSelect && <button type="button" disabled={busy} onClick={() => toggleAdd(!adding)}>
+      {!adding && <Plus size={15}/>}{adding ? "Cancel new shul" : "Add shul"}
+    </button>}
+    <details hidden={!adding && !selected} ref={editor} className="shul-editor full-action" onToggle={event => {
+      if (!event.currentTarget.open && adding && !busy) toggleAdd(false);
+    }}>
+      <summary>{adding ? "New shul" : "Edit shul"}</summary>
+      <form onSubmit={save}>
+        {adding ? <span role="status">{position
+          ? "Drag the green pin or click again to adjust its location."
+          : "Click the map to place the new shul."}</span> : <label>Shul
+          <select dir="auto" value={index} disabled={busy} onChange={e => select(Number(e.target.value))}>
+            {items.map((item, i) => <option key={item.position.join(",")} value={i}>{item.name}</option>)}
+          </select>
+        </label>}
+        <label>Shul name
+          <textarea ref={input} dir="auto" required rows={2} maxLength={120} value={name} disabled={busy}
+            onChange={e => { setName(e.target.value); setSaved(false); setError(""); }} />
+        </label>
+        <small>Press Enter to choose where the second line starts. Changes save immediately for admins only.</small>
+        <button disabled={busy || invalid || !name.trim() || (adding ? !position : !selected || name.trim() === selected.name)}>
+          {busy ? "Saving…" : adding ? "Save shul" : "Save shul name"}
+        </button>
+        {saved && <span role="status">Shul saved.</span>}
+        {(invalid || error) && <span role="alert">{invalid ? "Use one or two lines." : error}</span>}
+      </form>
+    </details>
+  </>;
 }
 
 function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (index: number) => void) {
