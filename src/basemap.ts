@@ -4,13 +4,17 @@ import type { Road } from "./editorGeometry";
 const osmCredit = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const cartoCredit = '&copy; <a href="https://carto.com/attributions">CARTO</a>';
 
+type RoadLabel = { name: string; position: L.LatLngExpression; angle: number; offset?: number };
+
 // Anchor these long roads on their eruv-facing stretches.
-const boundaryRoadNames: { name: string; position: L.LatLngTuple; angle: number; offset: number }[] = [
+const citadelDrive: RoadLabel = { name: "Citadel Drive", position: [40.12158, -74.2521], angle: 5, offset: 10 };
+const boundaryRoadNames: RoadLabel[] = [
+  citadelDrive,
   { name: "South New Prospect Road", position: [40.1193993, -74.2534131], angle: 80, offset: 0 },
   { name: "County Line Road", position: [40.11483, -74.24829], angle: 31, offset: 12 },
 ];
 
-function streetNameMarker(name: string, position: L.LatLngExpression, angle: number, offset = 0) {
+function streetNameMarker({ name, position, angle, offset = 0 }: RoadLabel) {
   const text = document.createElement("span");
   text.textContent = name;
   text.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(${offset}px)`;
@@ -22,10 +26,7 @@ function streetNameMarker(name: string, position: L.LatLngExpression, angle: num
 
 // Draw the bundled neighborhood streets when hosted tiles are unavailable.
 function addLocalStreets(map: L.Map, roads: Road[]) {
-  // Hosted tiles already label these roads. Only draw our own on the fallback.
-  const boundaryNames = boundaryRoadNames.map(({ name, position, angle, offset }) =>
-    streetNameMarker(name, position, angle, offset).addTo(map)
-  );
+  const boundaryNames = boundaryRoadNames.map(label => streetNameMarker(label).addTo(map));
   const streetLayer = L.layerGroup().addTo(map);
   const labels = L.layerGroup().addTo(map);
   const lines = roads.map(road => ({
@@ -75,7 +76,7 @@ function addLocalStreets(map: L.Map, roads: Road[]) {
       occupied.push(bounds);
 
       const degrees = angle * 180 / Math.PI;
-      streetNameMarker(road.name, center, (degrees + 270) % 180 - 90).addTo(labels);
+      streetNameMarker({ name: road.name, position: center, angle: (degrees + 270) % 180 - 90 }).addTo(labels);
     }
   }
 
@@ -124,9 +125,22 @@ export function addBasemap(map: L.Map, roads: Road[], key?: string) {
   if (key) {
     const tileUrl = (style: string) =>
       `https://basemaps.cartocdn.com/${style}/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}`;
+    const labels = L.tileLayer(tileUrl("light_only_labels"), { maxZoom: 19, crossOrigin: true, pane: "street-names" });
+    // Below tile zoom 17, CARTO places the name west of the print area.
+    const citadel = streetNameMarker(citadelDrive);
+    function updateCitadel() {
+      if (Math.round(map.getZoom()) < 17) citadel.addTo(map);
+      else citadel.remove();
+    }
+    updateCitadel();
+    map.on("zoomend", updateCitadel);
+    labels.on("remove", () => {
+      map.off("zoomend", updateCitadel);
+      citadel.remove();
+    });
     showTiles([
       L.tileLayer(tileUrl("light_nolabels"), { maxZoom: 19, crossOrigin: true, attribution: cartoCredit }),
-      L.tileLayer(tileUrl("light_only_labels"), { maxZoom: 19, crossOrigin: true, pane: "street-names" }),
+      labels,
     ], showFallback);
   } else {
     showFallback();
