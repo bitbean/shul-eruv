@@ -19,6 +19,7 @@ import {
   Undo2,
   Redo2,
   Magnet,
+  Minus,
   Square,
   Crosshair,
   MapPinned,
@@ -36,6 +37,7 @@ import {
 import {
   type BoundaryKind,
   type BoundarySegment,
+  type Connector,
   type LatLngTuple,
   type MapLabel,
   type MapShape,
@@ -47,6 +49,7 @@ import { followRoad, moveJoinedPoint, moveLine, nearestRoadPoint, replaceLine, t
 import { parseConfig } from "./configImport";
 import { lockMapInteractions } from "./mapDragLock";
 import { addLabelResizeHandles } from "./labelResize";
+import { addConnectors, mapPoint } from "./connectors";
 import { local, type PublishedMap, type Access } from "./publishing";
 import { JsonEditor } from "./JsonEditor";
 import { Management } from "./Management";
@@ -164,7 +167,9 @@ function App({ initial, access, account }: {
   const [loadedConfig, setLoadedConfig] = useState(initial.config);
   const canEdit = local || !!access;
   const config = loadedConfig;
-  const { boundaryStyles, boundaryMarkers } = config;
+  const { boundaryStyles, boundaryMarkers, connectors } = config;
+  const [selectedConnectorId, setSelectedConnectorId] = useState("");
+  const selectedConnector = connectors?.find(line => line.id === selectedConnectorId);
   const printPreviewDefaults = config.map.printPreview;
   const [isEditMode, setIsEditMode] = useState(false);
   const [isMapLocked, setIsMapLocked] = useState(true);
@@ -250,25 +255,31 @@ function App({ initial, access, account }: {
   const selectedBoundaryPointCount =
     selectedBoundarySegment?.points.length ?? 0;
   const selectBoundaryLine = useCallback((id: string) => {
+    setSelectedConnectorId("");
     setClickedBoundaryPoint(null);
     setSelectedMarkerId("");
     setSelectedBoundarySegmentId(id);
   }, []);
 
   const selectMarker = useCallback((id: string) => {
+    setSelectedConnectorId("");
     setClickedBoundaryPoint(null);
     setSelectedMarkerId(id);
     markerControlsRef.current?.scrollIntoView({ block: "nearest" });
   }, []);
 
   const selectShul = useCallback(() => {
+    setSelectedConnectorId("");
     setClickedBoundaryPoint(null);
     setSelectedMarkerId("");
   }, []);
   const shulControls = useShulControls(mapRef, access?.role === "admin", isEditing ? selectShul : undefined);
 
   useEffect(() => {
-    if (!isEditing || !showMarkers) setSelectedMarkerId("");
+    if (!isEditing || !showMarkers) {
+      setSelectedMarkerId("");
+      setSelectedConnectorId("");
+    }
   }, [isEditing, showMarkers]);
 
   useEffect(() => {
@@ -278,6 +289,12 @@ function App({ initial, access, account }: {
   const markJsonDirty = useCallback(() => {
     setJsonCopyStatus("Copy JSON");
     setJsonOutput("");
+  }, []);
+
+  const selectConnector = useCallback((id: string) => {
+    setClickedBoundaryPoint(null);
+    setSelectedMarkerId("");
+    setSelectedConnectorId(id);
   }, []);
 
   const moveMarkerLabel = useCallback((id: string, x: number, y: number) => {
@@ -454,7 +471,11 @@ function App({ initial, access, account }: {
     const group = L.featureGroup();
     const dragRenderer = isEditing ? L.svg({ pane: "editor-lines", padding: 0.5 }).addTo(map) : undefined;
     const clearClickedPoint = () => setClickedBoundaryPoint(null);
-    if (isEditing) map.on("click", clearClickedPoint);
+    const clearSelection = () => {
+      clearClickedPoint();
+      setSelectedConnectorId("");
+    };
+    if (isEditing) map.on("click", clearSelection);
     const pathDragHandlers: PathDrag[] = [];
     let releaseMap = () => {};
     const lockMap = () => {
@@ -521,6 +542,7 @@ function App({ initial, access, account }: {
             });
 
             vertexMarker.on("click", () => {
+              setSelectedConnectorId("");
               setSelectedMarkerId("");
               setClickedBoundaryPoint({ segment, index: pointIndex });
               setSelectedBoundaryPointIndex(pointIndex);
@@ -542,6 +564,7 @@ function App({ initial, access, account }: {
 
             vertexMarker.on("dragend", () => {
               releaseMap();
+              setSelectedConnectorId("");
               const nextPosition = vertexMarker.getLatLng();
               const point: LatLngTuple = [nextPosition.lat, nextPosition.lng];
               const pixel = map.latLngToContainerPoint(nextPosition);
@@ -587,6 +610,7 @@ function App({ initial, access, account }: {
           });
           hitLine.on("dragend", () => {
             releaseMap();
+            setSelectedConnectorId("");
             const points = (hitLine.getLatLngs().flat(2) as L.LatLng[]).map(point =>
               [roundCoordinate(point.lat), roundCoordinate(point.lng)] as LatLngTuple);
             setEditableBoundarySegments(current => moveLine(current, segment.id, points));
@@ -621,6 +645,7 @@ function App({ initial, access, account }: {
             handle.on("dragstart", lockMap);
             handle.on("dragend", () => {
               releaseMap();
+              setSelectedConnectorId("");
               const p = handle.getLatLng();
               setEditableMapShapes(current => current.map(s => s.id === shape.id ? {
                 ...s, points: s.points.map((v, i) => i === index ? [roundCoordinate(p.lat), roundCoordinate(p.lng)] : v),
@@ -632,6 +657,7 @@ function App({ initial, access, account }: {
       });
     }
 
+    const labelMarkers = new Map<string, { marker: L.Marker; rotation: number }>();
     if (showMarkers) {
       boundaryMarkers.forEach((marker) => {
         const markerLayer = L.circleMarker(marker.position, {
@@ -666,7 +692,7 @@ function App({ initial, access, account }: {
           number.on("dragend", () => {
             releaseMap();
             const delta = map.latLngToLayerPoint(number.getLatLng()).subtract(map.latLngToLayerPoint(marker.position));
-            clearClickedPoint();
+            clearSelection();
             setSelectedMarkerId(marker.id);
             moveMarkerLabel(marker.id, delta.x, delta.y);
           });
@@ -677,7 +703,7 @@ function App({ initial, access, account }: {
       });
 
       editableMapLabels.forEach((label) => {
-        const isSelectedLabel = isEditing && label.id === selectedMapLabelId;
+        const isSelectedLabel = isEditing && !selectedConnectorId && label.id === selectedMapLabelId;
         const iconWidth = getLabelWidth(label);
         const iconHeight = label.variant === "callout" ? 64 : 24;
 
@@ -722,12 +748,13 @@ function App({ initial, access, account }: {
             lockMap();
           });
           labelMarker.on("click", () => {
-            clearClickedPoint();
+            clearSelection();
             setSelectedMapLabelId(label.id);
           });
 
           labelMarker.on("dragend", () => {
             releaseMap();
+            setSelectedConnectorId("");
             const nextPosition = labelMarker.getLatLng();
 
             setSelectedMapLabelId(label.id);
@@ -749,13 +776,28 @@ function App({ initial, access, account }: {
         }
 
         labelMarker.addTo(group);
+        labelMarkers.set(label.id, { marker: labelMarker, rotation: label.rotationDeg ?? 0 });
       });
     }
 
     group.addTo(map);
+    const removeConnectors = showMarkers && connectors?.length
+      ? addConnectors(map, group, labelMarkers, connectors, dragRenderer && {
+          renderer: dragRenderer, selectedId: selectedConnectorId, select: selectConnector,
+          lock: lockMap, release: () => releaseMap(),
+          update: line => {
+            selectConnector(line.id);
+            setLoadedConfig(current => ({
+              ...current, connectors: current.connectors?.map(item => item.id === line.id ? line : item),
+            }));
+            markJsonDirty();
+          },
+        })
+      : undefined;
     overlayRef.current = group;
     return () => {
-      map.off("click", clearClickedPoint);
+      removeConnectors?.();
+      map.off("click", clearSelection);
       releaseMap();
       pathDragHandlers.forEach(handler => handler.disable());
       group.eachLayer(layer => {
@@ -776,6 +818,9 @@ function App({ initial, access, account }: {
     selectedShapeId,
     boundaryStyles,
     boundaryMarkers,
+    connectors,
+    selectedConnectorId,
+    selectConnector,
     selectedMarkerId,
     selectMarker,
     moveMarkerLabel,
@@ -1096,10 +1141,17 @@ function App({ initial, access, account }: {
     markJsonDirty();
   }, [markJsonDirty, config]);
 
-  const resetMapLabels = useCallback(() => {
-    setEditableMapLabels(structuredClone(config.mapLabels));
+  function replaceLabels(labels: MapLabel[]) {
+    setEditableMapLabels(labels);
+    const ids = new Set(labels.map(label => label.id));
+    setLoadedConfig(current => ({
+      ...current,
+      connectors: current.connectors?.filter(line =>
+        line.ends.every(end => Array.isArray(end) || ids.has(end.labelId))),
+    }));
+    setSelectedConnectorId("");
     markJsonDirty();
-  }, [markJsonDirty, config]);
+  }
 
   const buildUpdatedConfig = useCallback(
     () => ({
@@ -1141,6 +1193,7 @@ function App({ initial, access, account }: {
     setClickedBoundaryPoint(null);
     restoringHistory.current = true;
     historyIndex.current = next;
+    setSelectedConnectorId("");
     setSelectedMarkerId("");
     setLoadedConfig(snapshot.config);
     setEditableBoundarySegments(snapshot.segments);
@@ -1177,6 +1230,14 @@ function App({ initial, access, account }: {
   const isTwoPointLine = selectedBoundaryPointCount === 2;
   const isLastLine = editableBoundarySegments.length === 1;
 
+  function deleteConnector() {
+    setLoadedConfig(current => ({
+      ...current, connectors: current.connectors?.filter(line => line.id !== selectedConnectorId),
+    }));
+    setSelectedConnectorId("");
+    markJsonDirty();
+  }
+
   function requestPointRemoval() {
     if (!showBoundary || !selectedBoundarySegment) return;
     if (!isTwoPointLine) {
@@ -1206,7 +1267,10 @@ function App({ initial, access, account }: {
         if (stepHistory(event.shiftKey ? 1 : -1)) event.preventDefault();
       } else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat &&
           (event.key === "Delete" || event.key === "Backspace")) {
-        if (showMarkers && selectedMarker) {
+        if (showMarkers && selectedConnector) {
+          event.preventDefault();
+          deleteConnector();
+        } else if (showMarkers && selectedMarker) {
           event.preventDefault();
           deleteSelectedMarker();
         } else if (showBoundary && clickedBoundaryPoint?.segment === selectedBoundarySegment &&
@@ -1219,7 +1283,7 @@ function App({ initial, access, account }: {
 
     window.addEventListener("keydown", handleEditorShortcut);
     return () => window.removeEventListener("keydown", handleEditorShortcut);
-  }, [clickedBoundaryPoint, deleteSelectedMarker, isEditing, requestPointRemoval, selectedBoundaryPointIndex,
+  }, [clickedBoundaryPoint, deleteConnector, deleteSelectedMarker, isEditing, requestPointRemoval, selectedBoundaryPointIndex,
       selectedBoundarySegment, selectedMarker, showBoundary, showMarkers, stepHistory]);
 
   function patchLabel(patch: Partial<MapLabel>) {
@@ -1250,6 +1314,7 @@ function App({ initial, access, account }: {
     const label: MapLabel = { id: `note-${crypto.randomUUID()}`, label: "New note", variant: "callout",
       position: [roundCoordinate(center.lat), roundCoordinate(center.lng)], widthPx: 150, fontSizePt: 7.4, fontWeight: 600 };
     setEditableMapLabels(current => [...current, label]);
+    setSelectedConnectorId("");
     setSelectedMapLabelId(label.id);
     setShowMarkers(true);
     markJsonDirty();
@@ -1266,12 +1331,25 @@ function App({ initial, access, account }: {
     const shape: MapShape = { id: `area-${crypto.randomUUID()}`, label: "New area", points,
       strokeColor: "#aa4841", fillColor: "#ffffff", fillOpacity: 0, weight: 2 };
     setEditableMapShapes(current => [...current, shape]);
+    setSelectedConnectorId("");
     setSelectedShapeId(shape.id);
     setShowBoundary(true);
     markJsonDirty();
   }
 
-  function addLine() {
+  function addConnector() {
+    const map = mapRef.current;
+    if (!map) return;
+    const center = map.latLngToContainerPoint(map.getCenter());
+    const end = (x: number, y: number) => mapPoint(map.containerPointToLatLng(center.add([x, y])));
+    const line: Connector = { id: crypto.randomUUID(), ends: [end(-55, 30), end(55, -30)] };
+    setLoadedConfig(current => ({ ...current, connectors: [...(current.connectors ?? []), line] }));
+    setShowMarkers(true);
+    selectConnector(line.id);
+    markJsonDirty();
+  }
+
+  function addBoundaryLine() {
     const map = mapRef.current;
     if (!map) return;
     const center = map.latLngToContainerPoint(map.getCenter());
@@ -1281,7 +1359,7 @@ function App({ initial, access, account }: {
     });
     const segment: BoundarySegment = { id: `boundary-${crypto.randomUUID()}`, label: "New boundary", kind: "fullStreet", points, note: "" };
     setEditableBoundarySegments(current => [...current, segment]);
-    setSelectedBoundarySegmentId(segment.id);
+    selectBoundaryLine(segment.id);
     setShowBoundary(true);
     markJsonDirty();
   }
@@ -1334,6 +1412,7 @@ function App({ initial, access, account }: {
   }
 
   function applyConfig(next: EruvConfig, message: string) {
+    setSelectedConnectorId("");
     setClickedBoundaryPoint(null);
     setSelectedMarkerId("");
     setSelectedBoundaryPointIndex(0);
@@ -1595,8 +1674,13 @@ function App({ initial, access, account }: {
           <div className="editor-add-tools">
             <button type="button" onClick={addTextBox}><Plus size={15}/> Text box</button>
             <button type="button" onClick={addAreaBox}><Square size={15}/> Area box</button>
-            <button type="button" onClick={addLine}><Route size={15}/> Line</button>
+            <button type="button" onClick={addConnector}><Minus size={15}/> Connector line</button>
+            <button type="button" onClick={addBoundaryLine}><Route size={15}/> Boundary</button>
           </div>
+          {selectedConnector && <div className="connector-tools">
+            <p>Drag either end to rotate or resize. Drop it on a text box to attach it. Drag the middle to move the whole line.</p>
+            <button type="button" className="label-edit-reset" onClick={deleteConnector}><Trash2 size={15}/> Delete connector</button>
+          </div>}
           <div className="editor-files">
             <button type="button" onClick={() => setJsonEditor("notes")}><Pencil size={15}/> Edit notes</button>
             <button type="button" onClick={() => setJsonEditor("vaadMembers")}><Pencil size={15}/> Edit names</button>
@@ -1659,9 +1743,10 @@ function App({ initial, access, account }: {
                 <span>Map label</span>
                 <select
                   value={selectedMapLabel.id}
-                  onChange={(event) =>
-                    setSelectedMapLabelId(event.currentTarget.value)
-                  }
+                  onChange={(event) => {
+                    setSelectedConnectorId("");
+                    setSelectedMapLabelId(event.currentTarget.value);
+                  }}
                 >
                   {editableMapLabels.map((label) => (
                     <option key={label.id} value={label.id}>
@@ -1722,7 +1807,7 @@ function App({ initial, access, account }: {
                 <button type="button" disabled={labelWidth <= 20} onClick={() => patchLabel({widthPx: Math.max(20, labelWidth - 10)})}>Narrower text box</button>
                 <button type="button" disabled={labelWidth >= 500} onClick={() => patchLabel({widthPx: Math.min(500, labelWidth + 10)})}>Wider text box</button>
               </div>
-              <button type="button" className="label-edit-reset" onClick={() => {setEditableMapLabels(current => current.filter(l => l.id !== selectedMapLabel.id)); markJsonDirty();}}><Trash2 size={15}/> Delete text box</button>
+              <button type="button" className="label-edit-reset" onClick={() => replaceLabels(editableMapLabels.filter(l => l.id !== selectedMapLabel.id))}><Trash2 size={15}/> Delete text box</button>
               <button
                 type="button"
                 className="label-edit-reset"
@@ -1847,7 +1932,7 @@ function App({ initial, access, account }: {
             <button
               type="button"
               className="secondary-action"
-              onClick={resetMapLabels}
+              onClick={() => replaceLabels(structuredClone(config.mapLabels))}
             >
               <RotateCcw size={16} aria-hidden="true" />
               Reset cards

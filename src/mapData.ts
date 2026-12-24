@@ -59,6 +59,10 @@ export type MapShape = {
   weight: number;
 };
 
+// Box coordinates are fractions of its width and height, measured from the top left.
+export type ConnectorEnd = LatLngTuple | { labelId: string; x: number; y: number };
+export type Connector = { id: string; ends: [ConnectorEnd, ConnectorEnd] };
+
 export type EruvConfig = {
   title: string;
   englishTitle: string;
@@ -86,6 +90,7 @@ export type EruvConfig = {
   markerLegendLabel: string;
   notes: string[];
   mapLabels: MapLabel[];
+  connectors?: Connector[];
   mapShapes: MapShape[];
   boundarySegments: BoundarySegment[];
   boundaryMarkers: BoundaryMarker[];

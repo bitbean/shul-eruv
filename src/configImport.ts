@@ -5,6 +5,9 @@ const point = z.tuple([z.number().min(-85).max(85), z.number().min(-180).max(180
 const text = z.string().max(10000);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const id = z.string().min(1).max(200);
+const fraction = z.number().min(0).max(1);
+const connectorEnd = z.union([point, z.object({ labelId: id, x: fraction, y: fraction })
+  .refine(({ x, y }) => x === 0 || x === 1 || y === 0 || y === 1, "Choose a point on the box edge.")]);
 const weight = z.number().min(0).max(30);
 const kind = z.enum(["notIncluded", "innerSidewalk", "innerSidewalkStreet", "fullStreet"]);
 const style = z.object({
@@ -26,6 +29,7 @@ const schema = z.object({
   }).passthrough(),
   boundaryStyles: z.object({ notIncluded: style, innerSidewalk: style, innerSidewalkStreet: style, fullStreet: style }).catchall(style),
   markerColors: z.object({ start: color, stop: color, reference: color }).passthrough(),
+  connectors: z.array(z.object({ id, ends: z.tuple([connectorEnd, connectorEnd]) })).max(1000).optional(),
   boundarySegments: z.array(z.object({
     id, label: text, kind, points: z.array(point).min(2).max(10000), note: text,
     style: z.object({color: color.optional(), weight: weight.optional(), innerWeight: weight.optional()}).passthrough().optional(),
@@ -56,8 +60,15 @@ export function parseConfig(json: string): EruvConfig {
     const issue = result.error.issues[0];
     throw new Error(`Invalid configuration at ${issue.path.join(".")}: ${issue.message}`);
   }
-  for (const entries of [result.data.boundarySegments, result.data.mapLabels, result.data.boundaryMarkers, result.data.mapShapes]) {
+  const connectors = result.data.connectors ?? [];
+  for (const entries of [result.data.boundarySegments, result.data.mapLabels, result.data.boundaryMarkers, result.data.mapShapes, connectors]) {
     if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error("Each map item must have a unique ID within its collection.");
+  }
+  const labels = new Set(result.data.mapLabels.map(label => label.id));
+  for (const { ends } of connectors) {
+    if (ends.some(end => !Array.isArray(end) && !labels.has(end.labelId))) {
+      throw new Error("A connector refers to a missing text box.");
+    }
   }
   return result.data as EruvConfig;
 }

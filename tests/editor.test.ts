@@ -64,6 +64,20 @@ test("configuration round-trip preserves labels, styling, notes and extra metada
   assert.deepEqual(parseConfig(JSON.stringify(c)),c);
 });
 
+test("connector lines round-trip separately from boundaries and require valid ends", () => {
+  const config = JSON.parse(source);
+  const box = { labelId: config.mapLabels[0].id, x: 1, y: 0.4 };
+  const line = { id: "pointer", ends: [box, [40, -74]] };
+  const load = (...connectors: unknown[]) => parseConfig(JSON.stringify({ ...config, connectors }));
+  assert.deepEqual(load(line).connectors, [line]);
+  assert.deepEqual(load(line).boundarySegments, config.boundarySegments);
+  assert.throws(() => load(line, line), /unique ID/);
+  assert.throws(() => load({ ...line, ends: [box] }), /connectors/);
+  assert.throws(() => load({ ...line, ends: [box, [95, -74]] }), /connectors/);
+  assert.throws(() => load({ ...line, ends: [box, { ...box, x: 0.5 }] }), /connectors/);
+  assert.throws(() => load({ ...line, ends: [box, { ...box, labelId: "missing" }] }), /missing text box/);
+});
+
 test("invalid imports fail before application state is changed", () => {
   assert.throws(()=>parseConfig("not json"),/valid JSON/);
   assert.throws(()=>parseConfig("{}"),/Invalid configuration/);
