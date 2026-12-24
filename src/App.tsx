@@ -1493,7 +1493,11 @@ function App({ initial, access, account }: {
           </div>
           <ul>
             {config.notes.map((note, index) => (
-              <li key={index}>{note}</li>
+              <li key={index}>
+                {note.split(/\*\*([^*]+)\*\*/g).map((part, i) =>
+                  i % 2 === 1 ? <strong key={i}>{part}</strong> : part
+                )}
+              </li>
             ))}
           </ul>
         </section>

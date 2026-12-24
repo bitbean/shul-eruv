@@ -71,6 +71,7 @@ export function JsonEditor({ json, field, local, onSave, onCancel }: {
         {Object.keys(original).map(key => <option key={key}>{key}</option>)}
       </select>}
     </header>
+    {field === "notes" && <p>Use **double asterisks** to make text bold.</p>}
     {field === "all" ? <>
       <p>This JSON is public. Leave out private information.</p>
       <textarea ref={input} aria-label="Map JSON" spellCheck={false} autoCapitalize="off" autoCorrect="off"
