@@ -195,7 +195,8 @@ p {
   filter: drop-shadow(0 1px 1px rgba(20, 26, 33, 0.4));
 }
 
-.shul-pin.new-shul-pin { color: #168158; }
+.shul-pin:is(.new-shul-pin, .moving-shul-pin) { color: #168158; }
+.shul-pin.leaflet-marker-draggable { cursor: grab; }
 .new-shul-pin svg { width: 14px; height: 14px; }
 
 .advanced-card summary {

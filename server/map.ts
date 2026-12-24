@@ -19,6 +19,7 @@ const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("shuls") }),
   z.object({ action: z.literal("addShul"), position: shulPosition, name: shulName }),
   z.object({ action: z.literal("renameShul"), position: shulPosition, previous: z.string(), name: shulName }),
+  z.object({ action: z.literal("moveShul"), position: shulPosition, previous: z.string(), name: shulName, to: shulPosition }),
   z.object({ action: z.literal("users") }),
   z.object({ action: z.literal("setRole"), email, role: z.enum(["editor", "admin"]).nullable() }),
   z.object({ action: z.literal("history"), before: version.optional() }),
@@ -75,6 +76,7 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
         return { email: actor, role };
       case "shuls":
       case "addShul":
+      case "moveShul":
       case "renameShul": {
         if (role !== "admin") throw new MapError(403, "Admin access required.");
         const ref = db.doc(shulNamesPath);
@@ -90,15 +92,22 @@ export async function execute(db: Firestore, actor: string, input: unknown) {
           tx.set(ref, { items: [...items, item] });
           return { item };
         }
-        if (cmd.action === "renameShul") {
+        if (cmd.action === "renameShul" || cmd.action === "moveShul") {
           const key = cmd.position.join(",");
           const item = items.find(shul => shul.position.join(",") === key);
           if (!item || item.name !== cmd.previous) {
             throw new MapError(409, "This shul changed. Hide and show shuls again to refresh.");
           }
+          if (cmd.action === "moveShul") {
+            const destination = cmd.to.join(",");
+            if (items.some(other => other !== item && other.position.join(",") === destination)) {
+              throw new MapError(409, "There is already a shul at that pin. Choose another location.");
+            }
+            item.position = cmd.to;
+          }
           item.name = cmd.name;
           tx.set(ref, { items });
-          return { name: cmd.name };
+          return cmd.action === "moveShul" ? item : { name: cmd.name };
         }
         return { items };
       }

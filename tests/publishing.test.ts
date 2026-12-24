@@ -73,6 +73,23 @@ test("only admins can view, add or rename private shuls", async () => {
   assert.equal(JSON.stringify(publicMap(data.get("maps/current"))).includes(name), false);
 });
 
+test("an admin can move a private shul without overwriting another pin or a newer edit", async () => {
+  const {run, data} = setup();
+  const first = {name: "First", position: [40, -74]};
+  const second = {name: "Second", position: [40.15, -74.1]};
+  data.set("private/shulNames", {items: [first, second]});
+  const move = {action: "moveShul", ...second, previous: second.name, to: [40.14, -74.12]};
+  await assert.rejects(run(editor, move), {status: 403});
+  await assert.rejects(run(owner, {...move, to: [91, -74]}), {status: 400});
+  await assert.rejects(run(owner, {...move, to: first.position}), {status: 409});
+  await assert.rejects(run(owner, {...move, previous: "Old name"}), {status: 409});
+  const moved = {...second, position: move.to};
+  assert.deepEqual(await run(owner, move), moved);
+  await assert.rejects(run(owner, {...move, to: [40.2, -74]}), {status: 409});
+  assert.deepEqual(await run(owner, {action: "shuls"}), {items: [first, moved]});
+  assert.deepEqual(data.get("maps/current"), {version: 1, json});
+});
+
 test("missing or invalid private data cannot be overwritten by adding a shul", async () => {
   const {run, data} = setup();
   const add = {action:"addShul", name:"Test", position:[40, -74]};

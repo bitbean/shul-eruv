@@ -48,7 +48,7 @@ export function useShulControls(mapRef: RefObject<L.Map>, authorized: boolean, o
       {show ? (items ? "Hide shuls" : "Loading shuls…") : "Show shuls"}
     </button>
     {error && <span className="full-action" role="alert">{error}</span>}
-    {onMapSelect && !!items?.length && <span>Click a shul name or pin on the map to rename it.</span>}
+    {onMapSelect && !!items?.length && <span>Drag a shul pin to move it, or click its name to rename it.</span>}
     {items && <ShulEditor mapRef={mapRef} items={items} onMapSelect={onMapSelect} onSaved={setItems} />}
   </>;
 }
@@ -72,6 +72,7 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);
   const [position, setPosition] = useState<LatLngTuple>();
+  const moving = !adding && !!position;
   const selected = items[index];
   const invalid = name.trim().split("\n").length > 2;
 
@@ -90,14 +91,15 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !position) return;
+    if (!adding || !map || !position) return;
     const pin = L.marker(position, {
+      pane: "tooltipPane",
       icon: L.divIcon({ className: "shul-pin new-shul-pin", html: luchos, iconSize: [18, 18] }),
       draggable: !busy, title: "New shul", zIndexOffset: 1000,
     }).addTo(map);
     pin.on("dragend", () => setPosition(pinPosition(pin.getLatLng())));
     return () => { pin.remove(); };
-  }, [position, mapRef, busy]);
+  }, [adding, position, mapRef, busy]);
 
   function toggleAdd(next: boolean) {
     setAdding(next);
@@ -120,15 +122,24 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
     setError("");
   }
 
-  useShulMarkers(mapRef, items, adding ? undefined : onMapSelect && (next => {
-    if (busy || !editor.current) return;
+  function editPin(next: number, destination?: LatLngTuple) {
+    if (!onMapSelect || !editor.current) return;
     onMapSelect();
     select(next);
     editor.current.open = true;
     editor.current.scrollIntoView({ block: "nearest" });
-    input.current?.focus({ preventScroll: true });
-    requestAnimationFrame(() => input.current?.select());
-  }));
+    if (destination) {
+      setPosition(destination);
+      setSaved(false);
+      setError("");
+    } else {
+      input.current?.focus({ preventScroll: true });
+      requestAnimationFrame(() => input.current?.select());
+    }
+  }
+
+  useShulMarkers(mapRef, items, moving ? index : undefined, moving ? position : undefined,
+    onMapSelect && !adding && !busy ? editPin : undefined);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,10 +155,12 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
         setAdding(false);
         setPosition(undefined);
       } else {
-        const result = await request<{ name: string }>({
-          action: "renameShul", position: selected.position, previous: selected.name, name,
+        const result = await request<{ name: string; position?: LatLngTuple }>({
+          action: moving ? "moveShul" : "renameShul",
+          position: selected.position, previous: selected.name, name, to: position,
         });
-        onSaved(items.map(item => item === selected ? { ...item, name: result.name } : item));
+        onSaved(items.map(item => item === selected ? { ...item, ...result } : item));
+        setPosition(undefined);
         setName(result.name);
       }
       setSaved(true);
@@ -159,18 +172,18 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
   }
 
   return <>
-    {onMapSelect && <button type="button" disabled={busy} onClick={() => toggleAdd(!adding)}>
+    {onMapSelect && <button type="button" disabled={busy || moving} onClick={() => toggleAdd(!adding)}>
       {!adding && <Plus size={15}/>}{adding ? "Cancel new shul" : "Add shul"}
     </button>}
     <details hidden={!adding && !selected} ref={editor} className="shul-editor full-action" onToggle={event => {
       if (!event.currentTarget.open && adding && !busy) toggleAdd(false);
     }}>
-      <summary>{adding ? "New shul" : "Edit shul"}</summary>
+      <summary>{adding ? "New shul" : moving ? "Unsaved shul move" : "Edit shul"}</summary>
       <form onSubmit={save}>
         {adding ? <span role="status">{position
           ? "Drag the green pin or click again to adjust its location."
           : "Click the map to place the new shul."}</span> : <label>Shul
-          <select dir="auto" value={index} disabled={busy} onChange={e => select(Number(e.target.value))}>
+          <select dir="auto" value={index} disabled={busy || moving} onChange={e => select(Number(e.target.value))}>
             {items.map((item, i) => <option key={item.position.join(",")} value={i}>{item.name}</option>)}
           </select>
         </label>}
@@ -178,10 +191,11 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
           <textarea ref={input} dir="auto" required rows={2} maxLength={120} value={name} disabled={busy}
             onChange={e => { setName(e.target.value); setSaved(false); setError(""); }} />
         </label>
-        <small>Press Enter to choose where the second line starts. Changes save immediately for admins only.</small>
-        <button disabled={busy || invalid || !name.trim() || (adding ? !position : !selected || name.trim() === selected.name)}>
-          {busy ? "Saving…" : adding ? "Save shul" : "Save shul name"}
+        <small>{moving ? "Drag the green pin to adjust the location." : "Press Enter to choose where the second line starts."} Shul changes save separately from the public map.</small>
+        <button disabled={busy || invalid || !name.trim() || (adding ? !position : !selected || (!moving && name.trim() === selected.name))}>
+          {busy ? "Saving…" : adding || moving ? "Save shul" : "Save shul name"}
         </button>
+        {moving && <button type="button" disabled={busy} onClick={() => { setPosition(undefined); setError(""); }}>Cancel move</button>}
         {saved && <span role="status">Shul saved.</span>}
         {(invalid || error) && <span role="alert">{invalid ? "Use one or two lines." : error}</span>}
       </form>
@@ -189,14 +203,15 @@ function ShulEditor({ mapRef, items, onMapSelect, onSaved }: {
   </>;
 }
 
-function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (index: number) => void) {
-  const interactive = !!onSelect;
+function useShulMarkers(mapRef: RefObject<L.Map>, items: Shul[], movingIndex: number | undefined,
+  position: LatLngTuple | undefined, onSelect?: (index: number, destination?: LatLngTuple) => void) {
+  const editable = !!onSelect;
   const select = useRef(onSelect);
   useEffect(() => { select.current = onSelect; }, [onSelect]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!items || !map) return;
+    if (!map) return;
 
     const icon = L.divIcon({
       className: "shul-pin",
@@ -205,14 +220,19 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (in
       iconAnchor: [6, 6],
     });
     const layer = L.layerGroup().addTo(map);
-    const northernmost = Math.max(...items.map(shul => shul.position[0]));
-    for (const [index, shul] of items.entries()) {
+    const pins = items.map((shul, i) => i === movingIndex && position ? { ...shul, position } : shul);
+    const northernmost = Math.max(...pins.map(shul => shul.position[0]));
+    for (const [index, shul] of pins.entries()) {
+      const interactive = editable && (movingIndex === undefined || index === movingIndex);
       const belowPin = shul.position[0] === northernmost;
       const name = document.createElement("span");
       name.dir = "auto";
       name.lang = "he";
       name.textContent = shul.name;
-      const marker = L.marker(shul.position, { icon, interactive, keyboard: interactive })
+      const marker = L.marker(shul.position, {
+        pane: "tooltipPane", // Keep pins above the boundary lines' invisible drag targets.
+        icon, interactive, keyboard: interactive, draggable: interactive,
+      })
         .bindTooltip(name, {
           className: shul.name.includes("\n") ? "shul-label manual-break" : "shul-label",
           direction: belowPin ? "bottom" : "top",
@@ -221,8 +241,10 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (in
           interactive,
         })
         .addTo(layer);
+      if (index === movingIndex) marker.getElement()?.classList.add("moving-shul-pin");
       if (interactive) {
-        marker.getElement()?.setAttribute("aria-label", "Edit shul name: " + shul.name);
+        marker.getElement()?.setAttribute("aria-label", "Edit shul: " + shul.name);
+        marker.on("dragend", () => select.current?.(index, pinPosition(marker.getLatLng())));
         // Leaflet forwards interactive tooltip clicks to the bound marker.
         marker.on("click", () => select.current?.(index));
         marker.on("keydown", ({ originalEvent }) => {
@@ -235,5 +257,5 @@ function useShulMarkers(mapRef: RefObject<L.Map>, items?: Shul[], onSelect?: (in
     }
 
     return () => { layer.remove(); };
-  }, [items, mapRef, interactive]);
+  }, [items, mapRef, editable, movingIndex, position]);
 }
