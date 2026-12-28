@@ -684,6 +684,10 @@ p {
   line-height: 1.12;
 }
 
+[data-print-borders="true"] .map-text-label-callout .map-label-box {
+  border-color: rgba(82, 94, 88, 0.62);
+}
+
 .map-text-label-handwritten .map-label-box {
   color: #202020;
   font-family: "Bradley Hand", "Comic Sans MS", cursive;

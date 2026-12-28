@@ -66,6 +66,7 @@ type EditSnapshot = { config: EruvConfig; segments: BoundarySegment[]; labels: M
 
 const cartoBasemapKey = import.meta.env.VITE_CARTO_BASEMAP_KEY?.trim();
 const PRINT_PREP_CLASS = "print-prep";
+const PRINT_BORDERS_KEY = "shul-eruv:printTextBoxBorders";
 const sourceCodeUrl = import.meta.env.VITE_SOURCE_CODE_URL || __SOURCE_CODE_URL__;
 const mapLabelTypographyDefaults: Record<
   MapLabel["variant"],
@@ -194,6 +195,10 @@ function App({ initial, access, account }: {
   const markerControlsRef = useRef<HTMLElement>(null);
   const selectedMarker = boundaryMarkers.find(marker => marker.id === selectedMarkerId);
   const [isPrintPreview, setIsPrintPreview] = useState(false);
+  const [printBorders, setPrintBorders] = useState(() => {
+    try { return localStorage.getItem(PRINT_BORDERS_KEY) === "true"; }
+    catch { return false; }
+  });
   const [isPrintEditing, setIsPrintEditing] = useState(false);
   const isEditing = isPrintPreview ? isPrintEditing : isEditMode;
   const [editableBoundarySegments, setEditableBoundarySegments] = useState(
@@ -1444,6 +1449,12 @@ function App({ initial, access, account }: {
     setShowMarkers(true);
   }
 
+  function updatePrintBorders(enabled: boolean) {
+    setPrintBorders(enabled);
+    try { localStorage.setItem(PRINT_BORDERS_KEY, String(enabled)); }
+    catch { /* Keep the selection for this session if storage is blocked. */ }
+  }
+
   async function handlePrint() {
     setShowBoundary(true);
     setShowMarkers(true);
@@ -1458,7 +1469,7 @@ function App({ initial, access, account }: {
 
   return (
     <>
-      <main className={`app-shell${isEditMode && !isPrintPreview ? " editing" : ""}`}>
+      <main className={`app-shell${isEditMode && !isPrintPreview ? " editing" : ""}`} data-print-borders={printBorders}>
         <aside className="info-panel" aria-label="Brookwood eruv information">
         {draft.dates && <div className="publication-date">
           <span>Published {draft.dates.english} · </span>
@@ -1642,6 +1653,9 @@ function App({ initial, access, account }: {
             {!isPrintPreview && <button type="button" title="Print preview" aria-label="Print preview" onClick={openPrintPreview}><Printer size={17}/></button>}
           </div>
           <label className="snap-toggle"><input type="checkbox" checked={isMapLocked} onChange={event => setIsMapLocked(event.currentTarget.checked)}/> Lock map position</label>
+          {isPrintPreview && <label className="snap-toggle">
+            <input type="checkbox" checked={printBorders} onChange={event => updatePrintBorders(event.currentTarget.checked)}/> Print text box borders
+          </label>}
           </div>
           {isPrintPreview && <div className="print-zoom-control">
             <label htmlFor="print-zoom-range">Map zoom</label>
