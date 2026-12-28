@@ -678,7 +678,6 @@ p {
   border: 1px solid rgba(82, 94, 88, 0.36);
   border-radius: 2px;
   background: rgba(255, 255, 252, 0.86);
-  box-shadow: 0 1px 3px rgba(35, 44, 40, 0.11);
   color: #1f2937;
   font-size: 0.62rem;
   font-weight: 850;
@@ -705,6 +704,10 @@ p {
 }
 
 @media screen {
+body:not(.print-prep) .map-text-label-callout .map-label-box {
+  box-shadow: 0 1px 3px rgba(35, 44, 40, 0.11);
+}
+
 body.print-prep {
   --shul-label-font-size: 6.5pt;
   overflow: auto;
