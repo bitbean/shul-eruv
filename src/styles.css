@@ -675,7 +675,7 @@ p {
 
 .map-text-label-callout .map-label-box {
   padding: 4px 6px;
-  border: 1px solid rgba(82, 94, 88, 0.36);
+  border: 1px solid transparent;
   border-radius: 2px;
   background: rgba(255, 255, 252, 0.86);
   color: #1f2937;
@@ -705,6 +705,7 @@ p {
 
 @media screen {
 body:not(.print-prep) .map-text-label-callout .map-label-box {
+  border-color: rgba(82, 94, 88, 0.36);
   box-shadow: 0 1px 3px rgba(35, 44, 40, 0.11);
 }
 
@@ -1607,7 +1608,7 @@ body.print-prep .notice-card li::before {
 
   .map-text-label-callout .map-label-box {
     padding: 0.03in 0.04in;
-    border: 0.6pt solid rgba(82, 94, 88, 0.62);
+    border-width: 0.6pt;
     background: rgba(255, 255, 252, 0.78);
     font-size: 5.1pt;
     font-weight: 600;
