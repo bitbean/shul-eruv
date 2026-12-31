@@ -57,8 +57,39 @@ button {
   z-index: 2;
 }
 
-.brand-block {
-  padding-bottom: 0;
+#advanced-options {
+  display: contents;
+}
+
+/* The letter layout always includes the map information, even when collapsed. */
+@media screen {
+  body:not(.print-prep) .compact #advanced-options {
+    display: none;
+  }
+}
+
+@media screen and (min-width: 921px) {
+  body:not(.print-prep) .compact {
+    grid-template-columns: 1fr;
+  }
+
+  body:not(.print-prep) .compact .info-panel {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    width: 284px;
+    height: auto;
+    padding: 12px 12px 4px;
+    border: 1px solid rgba(33, 45, 59, 0.12);
+    border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(31, 44, 55, 0.12);
+    z-index: 1000;
+  }
+
+  .compact .map-toolbar {
+    left: auto;
+    right: 18px;
+  }
 }
 
 .app-footer {
@@ -162,6 +193,28 @@ p {
   border-color: rgba(47, 125, 84, 0.45);
   background: #eaf5ee;
   color: #174a31;
+}
+
+.map-actions button:first-child {
+  background: #236447;
+  color: white;
+}
+
+.map-actions .advanced-toggle {
+  background: transparent;
+  border: 0;
+  color: #415669;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.advanced-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.map-actions [role="alert"] {
+  font-size: 0.85rem;
+  color: #a32d25;
 }
 
 .layer-card,
@@ -1265,6 +1318,19 @@ body.print-prep .notice-card li::before {
     grid-template-columns: 1fr;
   }
 
+  body:not(.print-prep) .compact {
+    grid-template-rows: auto 1fr;
+    min-height: 100dvh;
+  }
+
+  body:not(.print-prep) .compact .info-panel {
+    padding: 12px 16px 4px;
+  }
+
+  .compact .map-canvas {
+    height: 100%;
+  }
+
   .info-panel {
     height: auto;
     min-height: auto;
@@ -1287,16 +1353,16 @@ body.print-prep .notice-card li::before {
     padding: 16px;
   }
 
-  .control-grid,
+  .control-grid:not(.map-actions),
   .segmented-control {
     grid-template-columns: 1fr;
   }
 
-  .contact-strip {
+  body:not(.print-prep) .contact-strip {
     flex-wrap: wrap;
   }
 
-  .contact-strip a {
+  body:not(.print-prep) .contact-strip a {
     width: 100%;
     margin-left: 27px;
   }

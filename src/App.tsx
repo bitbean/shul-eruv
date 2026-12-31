@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Braces,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Upload,
@@ -172,6 +173,10 @@ function App({ initial, access, account }: {
   const [selectedConnectorId, setSelectedConnectorId] = useState("");
   const selectedConnector = connectors?.find(line => line.id === selectedConnectorId);
   const printPreviewDefaults = config.map.printPreview;
+  const [advanced, setAdvanced] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isMapLocked, setIsMapLocked] = useState(true);
   const [snapEnabled, setSnapEnabled] = useState(true);
@@ -409,6 +414,7 @@ function App({ initial, access, account }: {
       zoomDelta: 0.25,
       zoomSnap: 0.1,
       zoomControl: false,
+      fadeAnimation: false, // Print and PDF capture start as soon as the tiles load.
     });
     map.createPane("editor-guides");
     map.getPane("editor-guides")!.style.zIndex = "350";
@@ -446,7 +452,7 @@ function App({ initial, access, account }: {
   useEffect(() => {
     const frame = requestAnimationFrame(() => mapRef.current?.invalidateSize(false));
     return () => cancelAnimationFrame(frame);
-  }, [isEditMode]);
+  }, [isEditMode, advanced]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1455,11 +1461,30 @@ function App({ initial, access, account }: {
     catch { /* Keep the selection for this session if storage is blocked. */ }
   }
 
-  async function handlePrint() {
+  async function prepareSheet() {
     setShowBoundary(true);
     setShowMarkers(true);
     await enterPrintPrep(printZoomPercent);
+  }
+
+  async function handlePrint() {
+    await prepareSheet();
     window.print();
+  }
+
+  async function handleDownload() {
+    setDownloadError(false);
+    setDownloading(true);
+    try {
+      const { downloadMap } = await import("./downloadMap");
+      await prepareSheet();
+      if (sheetRef.current) await downloadMap(sheetRef.current);
+    } catch {
+      setDownloadError(true);
+    } finally {
+      exitPrintPrep();
+      setDownloading(false);
+    }
   }
 
   function resetPrintZoom() {
@@ -1469,8 +1494,22 @@ function App({ initial, access, account }: {
 
   return (
     <>
-      <main className={`app-shell${isEditMode && !isPrintPreview ? " editing" : ""}`} data-print-borders={printBorders}>
+      <main ref={sheetRef} className={`app-shell${isEditMode && !isPrintPreview ? " editing" : ""}${advanced ? "" : " compact"}`} data-print-borders={printBorders}>
         <aside className="info-panel" aria-label="Brookwood eruv information">
+        <section className="control-grid map-actions" aria-label="Map actions">
+          <button type="button" onClick={handlePrint} disabled={downloading}>
+            <Printer size={17} aria-hidden="true" /> Print
+          </button>
+          <button type="button" onClick={handleDownload} disabled={downloading} title="Download map as PDF">
+            <Download size={17} aria-hidden="true" /> {downloading ? "Saving…" : "Download"}
+          </button>
+          {downloadError && <span role="alert" className="full-action">Couldn’t download the map. Try Print and choose Save as PDF.</span>}
+          <button type="button" className="full-action advanced-toggle" aria-expanded={advanced}
+            aria-controls="advanced-options" onClick={() => setAdvanced(!advanced)}>
+            Advanced <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        </section>
+        <div id="advanced-options">
         {draft.dates && <div className="publication-date">
           <span>Published {draft.dates.english} · </span>
           <bdi dir="rtl" lang="he">{draft.dates.hebrew}</bdi>
@@ -1511,7 +1550,7 @@ function App({ initial, access, account }: {
           </button>
           <button type="button" onClick={openPrintPreview}>
             <Printer size={17} aria-hidden="true" />
-            Print letter
+            Print preview
           </button>
           {account}
           {canEdit && <button type="button" onClick={openEditor} className="full-action">
@@ -1595,6 +1634,7 @@ function App({ initial, access, account }: {
         <footer className="app-footer">
           <a href={sourceCodeUrl}>Source code</a>
         </footer>
+        </div>
         </aside>
 
         <section className="map-stage" aria-label="Interactive eruv map">
